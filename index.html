@@ -1,22 +1,48 @@
 <!doctype html>
-<html lang="pt-BR"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<meta name="theme-color" content="#07101f"><title>DIY Quest Lite 2.0</title>
-<link rel="manifest" href="./manifest.json"><link rel="stylesheet" href="./style.css"></head>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+  <meta name="theme-color" content="#080d18">
+  <title>DIY Quest Lite 2.1</title>
+  <link rel="stylesheet" href="style.css">
+</head>
 <body>
-<main id="vr"><canvas id="view"></canvas><div id="center-dot"></div></main>
-<section id="setup" class="panel">
-<div class="brand">DIY QUEST <span>LITE 2.0</span></div><h1>Seu VR caseiro</h1>
-<p>Protótipo leve para testar o visor de celular e os sensores de movimento.</p>
-<div class="status-row"><i id="status-light"></i><span id="status">Aguardando ativação dos sensores</span></div>
-<button id="start" class="primary">Ativar movimento da cabeça</button>
-<button id="manual" class="secondary">Entrar sem giroscópio</button>
-<div class="settings">
-<label for="quality">Qualidade gráfica</label><select id="quality"><option value="low">Leve – recomendado</option><option value="medium">Média</option></select>
-<label for="sensitivity">Sensibilidade <b id="sens-value">1,0x</b></label><input id="sensitivity" type="range" min=".5" max="2" step=".1" value="1">
-</div>
-<p class="note">Abra pelo Chrome usando HTTPS. Permita sensores se o navegador solicitar. Ajuste o visor antes de usar.</p>
-</section>
-<nav id="controls" class="controls hidden"><button id="recenter">◎ Centralizar</button><button id="pause">Ⅱ Pausar</button><button id="exit">× Menu</button></nav>
-<div id="help" class="help hidden">Mova a cabeça devagar • Centralizar para alinhar</div>
-<script src="./app.js"></script></body></html>
+  <main id="app">
+    <header id="topbar">
+      <strong>DIY Quest Lite 2.1</strong>
+      <button id="menuToggle" aria-label="Abrir controles">☰</button>
+    </header>
+
+    <section id="viewer" class="single" aria-label="Visualizador VR">
+      <canvas id="vrCanvas"></canvas>
+      <div id="centerMark">+</div>
+      <div id="hint">Toque em Ativar movimento</div>
+    </section>
+
+    <section id="controls">
+      <div class="buttonRow">
+        <button id="motionBtn" class="primary">Ativar movimento</button>
+        <button id="vrBtn">Modo VR: desligado</button>
+      </div>
+      <div class="buttonRow">
+        <button id="centerBtn">Centralizar</button>
+        <button id="pauseBtn">Pausar</button>
+      </div>
+      <label class="setting">Sensibilidade <span id="sensValue">1.0x</span>
+        <input id="sensitivity" type="range" min="0.5" max="2" step="0.1" value="1">
+      </label>
+      <label class="setting">Qualidade
+        <select id="quality">
+          <option value="0.55">Leve (recomendado)</option>
+          <option value="0.75">Média</option>
+          <option value="1">Alta</option>
+        </select>
+      </label>
+      <p id="status">Pronto. Ative o movimento e depois o modo VR.</p>
+      <p class="small">No modo VR, coloque o celular na horizontal e encaixe no VR Box.</p>
+    </section>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

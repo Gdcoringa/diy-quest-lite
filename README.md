@@ -1,20 +1,15 @@
-# DIY Quest Lite 2.0
+# DIY Quest Lite 2.1
 
-Protótipo VR estéreo leve para testar em Android com visor VR de celular.
+Versão de teste com visualização estéreo lado a lado (SBS), botões grandes, tela cheia e renderização limitada a aproximadamente 30 FPS.
 
-## Publicar no GitHub Pages
-1. Crie um repositório público chamado `diy-quest-lite`.
-2. Envie TODOS os arquivos desta pasta para a raiz do repositório.
-3. Confirme que o arquivo inicial se chama exatamente `index.html`.
-4. Em Settings > Pages, escolha `Deploy from a branch`, branch `main`, pasta `/ (root)`.
-5. Aguarde a publicação e abra `https://SEU-USUARIO.github.io/diy-quest-lite/`.
+## Atualizar GitHub Pages
+1. Extraia o ZIP.
+2. Abra o repositório `diy-quest-lite` no GitHub.
+3. Entre em `Add file` > `Upload files`.
+4. Envie os cinco arquivos desta pasta para a raiz do repositório.
+5. Aceite substituir os arquivos existentes e clique em `Commit changes`.
+6. Aguarde o GitHub Pages atualizar e abra o site no Chrome do celular.
 
-## Teste
-- Abra pelo Chrome Android usando HTTPS.
-- Toque em “Ativar movimento da cabeça”.
-- Em Android, normalmente não aparece uma caixa de permissão; o sensor deve começar a enviar eventos.
-- Toque em “Centralizar” olhando para frente.
-- Se não houver leitura, confira as permissões do site e atualize o Chrome.
+No site: toque em **Ativar movimento** e depois em **Modo VR**. Para sair do modo VR, toque duas vezes na tela ou use o botão voltar do navegador, se necessário.
 
-## Limitações
-Este é um protótipo estéreo básico. Ainda não transmite jogos do PC, não possui rastreamento de mãos e não substitui um headset VR dedicado. A separação estéreo pode precisar de ajuste para seu visor.
+Observação: é um protótipo simples de teste. A imagem demonstrativa ainda não é um jogo 3D nem recebe vídeo do PC.
