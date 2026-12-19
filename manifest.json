@@ -1,0 +1,9 @@
+{
+  "name": "DIY Quest Lite",
+  "short_name": "Quest Lite",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#050a14",
+  "theme_color": "#07101f",
+  "description": "Protótipo VR leve para Android e PC"
+}

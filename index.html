@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="pt-BR"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#07101f"><title>DIY Quest Lite 2.0</title>
+<link rel="manifest" href="./manifest.json"><link rel="stylesheet" href="./style.css"></head>
+<body>
+<main id="vr"><canvas id="view"></canvas><div id="center-dot"></div></main>
+<section id="setup" class="panel">
+<div class="brand">DIY QUEST <span>LITE 2.0</span></div><h1>Seu VR caseiro</h1>
+<p>Protótipo leve para testar o visor de celular e os sensores de movimento.</p>
+<div class="status-row"><i id="status-light"></i><span id="status">Aguardando ativação dos sensores</span></div>
+<button id="start" class="primary">Ativar movimento da cabeça</button>
+<button id="manual" class="secondary">Entrar sem giroscópio</button>
+<div class="settings">
+<label for="quality">Qualidade gráfica</label><select id="quality"><option value="low">Leve – recomendado</option><option value="medium">Média</option></select>
+<label for="sensitivity">Sensibilidade <b id="sens-value">1,0x</b></label><input id="sensitivity" type="range" min=".5" max="2" step=".1" value="1">
+</div>
+<p class="note">Abra pelo Chrome usando HTTPS. Permita sensores se o navegador solicitar. Ajuste o visor antes de usar.</p>
+</section>
+<nav id="controls" class="controls hidden"><button id="recenter">◎ Centralizar</button><button id="pause">Ⅱ Pausar</button><button id="exit">× Menu</button></nav>
+<div id="help" class="help hidden">Mova a cabeça devagar • Centralizar para alinhar</div>
+<script src="./app.js"></script></body></html>
