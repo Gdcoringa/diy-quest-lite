@@ -1,0 +1,843 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#080d18">
+<title>DIY Quest Lite 3.0</title>
+<style>
+:root{--bg:#080d18;--card:#111a2e;--line:#22304d;--txt:#e8eefc;--mut:#8da0c4;--acc:#4da3ff;--ok:#3ddc97;--warn:#ffb454;--bad:#ff6b6b}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overscroll-behavior:none}
+body{min-height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+[hidden]{display:none!important}
+.screen{max-width:980px;margin:0 auto;padding:14px;display:flex;flex-direction:column;gap:12px}
+header.top{display:flex;align-items:center;gap:10px;justify-content:space-between}
+h1{font-size:18px;margin:0}
+h1 small{color:var(--mut);font-weight:400;font-size:12px;margin-left:6px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{appearance:none;border:1px solid var(--line);background:#16223c;color:var(--txt);padding:11px 14px;border-radius:12px;font:inherit;font-weight:600;cursor:pointer;user-select:none;touch-action:manipulation}
+.btn:active{transform:scale(.97)}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#04101f}
+.btn.on{background:var(--ok);border-color:var(--ok);color:#04140c}
+.btn.big{padding:16px 18px;font-size:16px}
+.btn:disabled{opacity:.45}
+.chip{display:inline-flex;gap:6px;align-items:center;padding:4px 10px;border-radius:99px;background:#0d1730;border:1px solid var(--line);font-size:12px;color:var(--mut)}
+.chip i{width:8px;height:8px;border-radius:50%;background:var(--mut);display:inline-block}
+.chip.ok i{background:var(--ok)}.chip.warn i{background:var(--warn)}.chip.bad i{background:var(--bad)}
+.chip.ok{color:var(--txt)}
+input,select{background:#0d1730;color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit;min-width:0}
+input[type=range]{padding:0;accent-color:var(--acc);flex:1}
+label.f{display:flex;flex-direction:column;gap:4px;color:var(--mut);font-size:12px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.seg button{background:#0d1730;color:var(--mut);border:0;padding:9px 12px;font:inherit;font-weight:600;cursor:pointer}
+.seg button.sel{background:var(--acc);color:#04101f}
+p.mut,.mut{color:var(--mut)}
+p{margin:.3em 0}
+.grid2{display:grid;grid-template-columns:1fr;gap:12px}
+@media(min-width:820px){.grid2{grid-template-columns:1.4fr 1fr}}
+/* controle (celular) */
+#pad{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;align-items:center;touch-action:none;user-select:none;-webkit-user-select:none}
+#stick{position:relative;width:min(40vw,190px);aspect-ratio:1;border-radius:50%;background:radial-gradient(#16223c,#0d1730);border:2px solid var(--line);touch-action:none;margin:auto}
+#knob{position:absolute;left:50%;top:50%;width:38%;height:38%;border-radius:50%;background:var(--acc);opacity:.9;transform:translate(-50%,-50%);pointer-events:none}
+.mid{display:flex;flex-direction:column;gap:10px}
+.hold{touch-action:none;user-select:none;-webkit-user-select:none}
+.hold.down{background:var(--ok);color:#04140c;border-color:var(--ok)}
+.abxy{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:6px;width:min(40vw,190px);aspect-ratio:1;margin:auto}
+.abxy .btn{border-radius:50%;padding:0;font-size:18px}
+.abxy .Y{grid-area:1/2}.abxy .X{grid-area:2/1}.abxy .B{grid-area:2/3}.abxy .A{grid-area:3/2}
+@media(orientation:landscape) and (max-height:520px){.screen{padding:8px;gap:8px}#stick,.abxy{width:min(34vh,170px)}}
+/* PC */
+#stage{position:relative;background:#000;border-radius:14px;overflow:hidden;aspect-ratio:4/3}
+#stage video,#stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#stage video{transform:scaleX(-1);opacity:.55}
+#stageMsg{position:absolute;inset:0;display:grid;place-items:center;color:var(--mut);text-align:center;padding:20px}
+#qr{background:#fff;padding:6px;border-radius:10px;width:fit-content;line-height:0}
+#qr svg{width:150px;height:150px}
+code{background:#0d1730;padding:2px 6px;border-radius:6px}
+.big-code{font-size:28px;letter-spacing:4px;font-weight:700}
+.warn{color:var(--warn)}
+
+/* ===== DIY QUEST VR TEST ===== */
+#vrTest{position:fixed;inset:0;background:#000;z-index:9999;touch-action:none;overflow:hidden}
+#vrCanvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#vrFeed{position:absolute;inset:0;display:flex;background:#000;z-index:1}
+#vrFeed video{width:50%;height:100%;object-fit:contain;background:#000;display:block}
+#vrHud,#vrSettings{z-index:3}
+#vrFeed[hidden]{display:none!important}
+#vrHud{position:absolute;left:0;right:0;top:env(safe-area-inset-top,8px);display:flex;justify-content:space-between;align-items:flex-start;padding:10px;pointer-events:none}
+#vrHud button,#vrSettings button,#vrSettings input{pointer-events:auto}
+#vrHud .btn{background:rgba(12,20,38,.82);border-color:#52617d;color:#fff;padding:9px 12px}
+#vrStatus{font-size:11px;color:#dce8ff;background:rgba(12,20,38,.72);padding:7px 10px;border-radius:10px}
+#vrSettings{position:absolute;left:10px;right:10px;bottom:env(safe-area-inset-bottom,8px);display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:rgba(12,20,38,.84);border:1px solid #52617d;border-radius:13px;padding:10px;color:#fff;font-size:12px}
+#vrSettings label{display:flex;gap:6px;align-items:center;flex:1;min-width:120px}
+#vrSettings input{width:100%;min-width:50px}
+#vrSettings button{padding:8px 10px}
+
+</style>
+</head>
+<body>
+
+<!-- ========== INÍCIO ========== -->
+<main id="home" class="screen">
+  <header class="top"><h1>DIY Quest Lite <small>3.0 · modo leve</small></h1></header>
+  <div class="card">
+    <p><b>Celular como controle + webcam do PC como mãos.</b> Tudo no navegador, sem instalar nada (o <code>bridge.py</code> é opcional, para usar em jogos).</p>
+  </div>
+  <div class="card">
+    <div class="row">
+      <button class="btn pri big" id="bVR">🎮 Testar Modo VR</button>
+      <span class="chip ok"><i></i><span>Jogo 3D leve no navegador</span></span>
+    </div>
+    <p class="mut" style="font-size:12px;margin-top:8px">Teste independente: divide a tela em duas lentes e usa o giroscópio do celular. Não precisa conectar ao PC.</p>
+  </div>
+  <div class="grid2">
+    <div class="card">
+      <h3 style="margin:.2em 0">1 · No PC</h3>
+      <p class="mut">Abra esta página no PC, gere o código e ligue a webcam.</p>
+      <button class="btn pri big" id="goPC">Sou o PC (receptor + mãos)</button>
+    </div>
+    <div class="card">
+      <h3 style="margin:.2em 0">2 · No celular</h3>
+      <p class="mut">Leia o QR do PC ou digite o código.</p>
+      <div class="row">
+        <input id="codeIn" placeholder="CÓDIGO" maxlength="6" autocapitalize="characters" style="width:120px;text-transform:uppercase">
+        <button class="btn pri big" id="goPhone">Sou o celular</button>
+      </div>
+    </div>
+  </div>
+  <p class="mut" style="font-size:12px">Precisa de HTTPS (o GitHub Pages já é), Wi‑Fi ou 4G nos dois aparelhos e permissão para sensores/câmera.</p>
+</main>
+
+<!-- ========== CELULAR ========== -->
+<main id="phone" class="screen" hidden>
+  <header class="top">
+    <h1>Controle <small id="pCode"></small></h1>
+    <span class="chip" id="pChip"><i></i><span>Conectando…</span></span>
+  </header>
+  <div class="card">
+    <div class="row">
+      <button class="btn" id="bMotion">Ativar movimento</button>
+      <button class="btn" id="bCenter">Centralizar</button>
+      <button class="btn" id="bPause">Pausar</button>
+      <button class="btn" id="bExit">Sair</button>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <label class="f" style="flex:1;min-width:150px">Sensibilidade <b id="sensTxt" style="color:var(--txt)">1.0x</b>
+        <input type="range" id="sens" min="0.5" max="2" step="0.1" value="1"></label>
+      <label class="f">Qualidade
+        <span class="seg" id="qSeg"><button data-q="leve">Leve</button><button data-q="media">Média</button><button data-q="alta">Alta</button></span></label>
+    </div>
+    <p class="mut" style="font-size:12px;margin-top:8px">Ative o movimento, segure o celular como um controle apontando para frente e toque em <b>Centralizar</b>.</p>
+  </div>
+  <div class="card" id="pad">
+    <div id="stick"><div id="knob"></div></div>
+    <div class="mid">
+      <button class="btn big hold" data-b="trig">Gatilho</button>
+      <button class="btn hold" data-b="grip">Grip</button>
+      <button class="btn hold" data-b="menu">Menu</button>
+    </div>
+    <div class="abxy">
+      <button class="btn hold Y" data-b="Y">Y</button>
+      <button class="btn hold X" data-b="X">X</button>
+      <button class="btn hold B" data-b="B">B</button>
+      <button class="btn hold A" data-b="A">A</button>
+    </div>
+  </div>
+  <div class="mut" id="pInfo" style="font-size:12px"></div>
+</main>
+
+<!-- ========== PC ========== -->
+<main id="pc" class="screen" hidden>
+  <header class="top">
+    <h1>Receptor PC <small>mãos + controle</small></h1>
+    <div class="row">
+      <span class="chip" id="cNet"><i></i><span>Rede</span></span>
+      <span class="chip" id="cPhone"><i></i><span>Celular</span></span>
+      <span class="chip" id="cCam"><i></i><span>Webcam</span></span>
+      <span class="chip" id="cBr"><i></i><span>Bridge</span></span>
+    </div>
+  </header>
+  <div class="grid2">
+    <div>
+      <div id="stage">
+        <video id="cam" playsinline muted></video>
+        <canvas id="view"></canvas>
+        <div id="stageMsg">Clique em “Ligar webcam” para rastrear as mãos.<br>O vídeo fica só no seu PC, nada é enviado.</div>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button class="btn pri" id="bCam">Ligar webcam</button>
+        <button class="btn" id="bShareScreen">🖥️ Transmitir tela ao VR</button>
+        <button class="btn" id="bStopScreen" disabled>Parar transmissão</button>
+        <label class="f">Qualidade
+          <span class="seg" id="qSegPC"><button data-q="leve">Leve</button><button data-q="media">Média</button><button data-q="alta">Alta</button></span></label>
+        <label class="f">Celular controla
+          <select id="side"><option value="right">Mão direita</option><option value="left">Mão esquerda</option></select></label>
+        <span class="mut" id="stats" style="font-size:12px"></span>
+      </div>
+    </div>
+    <div class="grid2" style="grid-template-columns:1fr">
+      <div class="card">
+        <p class="mut" style="margin:0">Código do celular</p>
+        <div class="big-code" id="code">…</div>
+        <div id="qr" style="margin:8px 0"></div>
+        <p class="mut" style="font-size:12px;word-break:break-all" id="link"></p>
+      </div>
+      <div class="card">
+        <p style="margin:0 0 6px"><b>Bridge para jogos</b> <span class="mut">(opcional)</span></p>
+        <div class="row">
+          <input id="brUrl" value="ws://localhost:8765" style="flex:1">
+          <button class="btn" id="bBr">Conectar</button>
+        </div>
+        <p class="mut" style="font-size:12px">Rode <code>python bridge.py</code> no PC para virar gamepad virtual ou mouse/teclado.</p>
+      </div>
+      <div class="card mut" style="font-size:12px" id="pcInfo">
+        Pinça (polegar + indicador) = gatilho · punho fechado = grip.
+        A posição da mão vem da webcam e a rotação vem do celular.
+      </div>
+    </div>
+  </div>
+  <button class="btn" id="bBack" style="align-self:flex-start">Voltar</button>
+</main>
+
+
+<!-- Modo VR de teste independente: funciona diretamente no navegador do celular -->
+<section id="vrTest" hidden>
+  <canvas id="vrCanvas"></canvas>
+  <div id="vrFeed" hidden><video id="vrVideoL" playsinline autoplay muted></video><video id="vrVideoR" playsinline autoplay muted></video></div>
+  <div id="vrHud">
+    <button class="btn" id="vrExit">✕ Sair</button>
+    <div id="vrStatus">VR de teste · carregando jogo 3D…</div>
+    <button class="btn" id="vrCenter">◎ Centralizar</button>
+  </div>
+  <div id="vrSettings">
+    <label>Separação <input id="vrIPD" type="range" min="0.015" max="0.09" step="0.002" value="0.064"></label>
+    <label>Lente <input id="vrLens" type="range" min="0.75" max="1.35" step="0.01" value="1"></label>
+    <button class="btn" id="vrMotion">Ativar giroscópio</button>
+    <button class="btn" id="vrFullscreen">Tela cheia</button>
+  </div>
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script type="module">
+/* ===================== utilidades ===================== */
+const $ = s => document.querySelector(s);
+const LS = {
+  get(k, d){ try{ const v = localStorage.getItem('dqlite.'+k); return v == null ? d : JSON.parse(v); }catch{ return d; } },
+  set(k, v){ try{ localStorage.setItem('dqlite.'+k, JSON.stringify(v)); }catch{} }
+};
+const QUALITY = {
+  leve : { sendHz: 30, smooth: 0.35, cam: [320, 240],  detectHz: 15 },
+  media: { sendHz: 45, smooth: 0.55, cam: [640, 480],  detectHz: 30 },
+  alta : { sendHz: 60, smooth: 0.80, cam: [1280, 720], detectHz: 60 }
+};
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const D2R = Math.PI / 180;
+const show = id => { for(const s of ['home','phone','pc']) $('#'+s).hidden = (s !== id); };
+const setChip = (id, cls, txt) => { const c = $(id); c.className = 'chip ' + cls; c.querySelector('span').textContent = txt; };
+const genCode = () => Array.from({length:5}, () => 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.random()*31|0]).join('');
+const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+
+/* ---- quaternions [x,y,z,w] (Y para cima, frente = -Z, como no three.js) ---- */
+const qmul = (a, b) => [
+  a[0]*b[3] + a[3]*b[0] + a[1]*b[2] - a[2]*b[1],
+  a[1]*b[3] + a[3]*b[1] + a[2]*b[0] - a[0]*b[2],
+  a[2]*b[3] + a[3]*b[2] + a[0]*b[1] - a[1]*b[0],
+  a[3]*b[3] - a[0]*b[0] - a[1]*b[1] - a[2]*b[2]
+];
+const qnorm = q => { const n = Math.hypot(...q) || 1; return q.map(v => v / n); };
+function slerp(a, b, t){
+  let d = a[0]*b[0] + a[1]*b[1] + a[2]*b[2] + a[3]*b[3];
+  if(d < 0){ b = b.map(v => -v); d = -d; }
+  if(d > 0.9995) return qnorm(a.map((v, i) => v + (b[i] - v) * t));
+  const th = Math.acos(d), s = Math.sin(th);
+  const wa = Math.sin((1 - t) * th) / s, wb = Math.sin(t * th) / s;
+  return a.map((v, i) => v * wa + b[i] * wb);
+}
+function qpow(q, s){
+  if(q[3] < 0) q = q.map(v => -v);
+  const w = clamp(q[3], -1, 1), sh = Math.sqrt(1 - w*w);
+  if(sh < 1e-6) return [0, 0, 0, 1];
+  const ang = 2 * Math.acos(w) * s;
+  const k = Math.sin(ang / 2) / sh;
+  return [q[0]*k, q[1]*k, q[2]*k, Math.cos(ang / 2)];
+}
+function orientToQuat(alpha, beta, gamma, orient){
+  const x = beta * D2R, y = alpha * D2R, z = -gamma * D2R;           // euler YXZ
+  const c1 = Math.cos(x/2), c2 = Math.cos(y/2), c3 = Math.cos(z/2);
+  const s1 = Math.sin(x/2), s2 = Math.sin(y/2), s3 = Math.sin(z/2);
+  let q = [
+    s1*c2*c3 + c1*s2*s3,
+    c1*s2*c3 - s1*c2*s3,
+    c1*c2*s3 - s1*s2*c3,
+    c1*c2*c3 + s1*s2*s3
+  ];
+  q = qmul(q, [-Math.SQRT1_2, 0, 0, Math.SQRT1_2]);                  // câmera olha para trás do aparelho
+  const h = -orient * D2R / 2;
+  return qnorm(qmul(q, [0, 0, Math.sin(h), Math.cos(h)]));           // rotação da tela
+}
+function headingYaw(q){                                              // direção horizontal para onde o celular aponta
+  const [x, y, z, w] = q;
+  let fx = -(2*(x*z + w*y)), fy = -(2*(y*z - w*x)), fz = -(1 - 2*(x*x + y*y));
+  if(Math.hypot(fx, fz) < 0.25){                                     // apontando quase reto: usa o topo do aparelho
+    const ux = 2*(x*y - w*z), uz = 2*(y*z + w*x), sg = fy < 0 ? 1 : -1;
+    fx = sg * ux; fz = sg * uz;
+  }
+  return Math.atan2(-fx, -fz);
+}
+const yawQuat = a => [0, Math.sin(a/2), 0, Math.cos(a/2)];
+window.__dq = { orientToQuat, headingYaw, qmul, qpow, slerp, yawQuat };   // para testes no console
+
+/* ===================== roteamento ===================== */
+let peer = null, conn = null;
+let phoneMediaCall = null, phoneScreenStream = null;
+function vrFeedAvailable(on){ const feed=$('#vrFeed'); if(feed) feed.hidden=!on; if(on) $('#vrCanvas').style.visibility='hidden'; else $('#vrCanvas').style.visibility='visible'; }
+const params = new URLSearchParams(location.search);
+$('#codeIn').value = (params.get('c') || LS.get('lastCode', '')).toUpperCase();
+$('#goPC').onclick = () => startPC();
+$('#goPhone').onclick = () => { const c = $('#codeIn').value.trim().toUpperCase(); if(c.length >= 4) startPhone(c); else $('#codeIn').focus(); };
+if(params.get('c')) startPhone(params.get('c').toUpperCase());
+else show('home');
+if(typeof Peer === 'undefined') console.warn('PeerJS não carregou (CDN bloqueada?)');
+
+function cleanup(){
+  try{ conn && conn.close(); }catch{}
+  try{ peer && peer.destroy(); }catch{}
+  conn = peer = null;
+}
+
+/* ===================== CELULAR ===================== */
+let pQual = LS.get('pQual', 'leve'), sens = LS.get('sens', 1);
+let motionOn = false, paused = false, qRaw = [0, 0, 0, 1], qSm = [0, 0, 0, 1], yawOff = 0, seq = 0;
+let joy = [0, 0], mask = 0, trig = 0, tick = null, pingT = null, rtt = 0, wake = null;
+const BIT = { A: 1, B: 2, X: 4, Y: 8, grip: 16, menu: 32 };
+
+function startPhone(code){
+  LS.set('lastCode', code);
+  show('phone'); $('#pCode').textContent = code;
+  setChip('#pChip', 'warn', 'Conectando…');
+  cleanup();
+  if(typeof Peer === 'undefined'){ setChip('#pChip', 'bad', 'PeerJS indisponível'); return; }
+  peer = new Peer({ config: ICE, debug: 0 });
+  peer.on('open', () => {
+    conn = peer.connect('dqlite-' + code, { serialization: 'json', reliable: false });
+    conn.on('open', () => { setChip('#pChip', 'ok', 'Conectado'); startLoops(); try{ conn.send({t:'hello', peerId:peer.id}); }catch{} });
+    conn.on('data', d => {
+      if(d.t === 'pong'){ rtt = performance.now() - d.ts; setChip('#pChip', 'ok', 'Conectado · ' + Math.round(rtt/2) + ' ms'); }
+      else if(d.t === 'rumble' && navigator.vibrate) navigator.vibrate(d.ms || 20);
+    });
+    conn.on('close', () => { setChip('#pChip', 'bad', 'PC desconectou'); stopLoops(); });
+    conn.on('error', () => setChip('#pChip', 'bad', 'Erro na conexão'));
+    setTimeout(() => { if(conn && !conn.open) setChip('#pChip', 'bad', 'Sem resposta do PC. Código certo?'); }, 12000);
+  });
+  peer.on('call', call => {
+    try{ call.answer(); }catch(e){ setChip('#pChip','bad','Falha ao aceitar vídeo'); return; }
+    phoneMediaCall = call;
+    call.on('stream', media => {
+      phoneScreenStream = media;
+      ['#vrVideoL','#vrVideoR'].forEach(sel=>{ const v=$(sel); v.srcObject=media; v.play().catch(()=>{}); });
+      vrFeedAvailable(true);
+      setChip('#pChip','ok','Conectado · vídeo do PC');
+    });
+    call.on('close', ()=>{ phoneScreenStream=null; ['#vrVideoL','#vrVideoR'].forEach(sel=>$(sel).srcObject=null); vrFeedAvailable(false); });
+    call.on('error', ()=>setChip('#pChip','bad','Erro no vídeo'));
+  });
+  peer.on('error', e => setChip('#pChip', 'bad', e.type === 'peer-unavailable' ? 'Código não encontrado' : 'Erro: ' + e.type));
+}
+
+function startLoops(){
+  stopLoops();
+  const hz = QUALITY[pQual].sendHz;
+  tick = setInterval(sendPacket, 1000 / hz);
+  pingT = setInterval(() => conn && conn.open && conn.send({ t: 'ping', ts: performance.now() }), 2000);
+}
+function stopLoops(){ clearInterval(tick); clearInterval(pingT); tick = pingT = null; }
+
+function sendPacket(){
+  if(paused || !conn || !conn.open) return;
+  const base = qmul(yawQuat(-yawOff), qRaw);
+  const target = motionOn ? qpow(qnorm(base), sens) : [0, 0, 0, 1];
+  qSm = slerp(qSm, target, QUALITY[pQual].smooth);
+  const q = qSm.map(v => Math.round(v * 10000) / 10000);
+  conn.send({ t: 's', n: seq++, q, j: joy.map(v => Math.round(v * 100) / 100), b: mask, tr: trig, ts: Date.now() });
+}
+
+async function enableMotion(){
+  try{
+    if(typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function'){
+      const r = await DeviceOrientationEvent.requestPermission();
+      if(r !== 'granted') throw new Error('permissão negada');
+    }
+    window.addEventListener('deviceorientation', onOri, true);
+    motionOn = true;
+    $('#bMotion').classList.add('on'); $('#bMotion').textContent = 'Movimento ligado';
+    try{ wake = await navigator.wakeLock?.request('screen'); }catch{}
+    setTimeout(center, 400);
+  }catch(e){ $('#pInfo').textContent = 'Não consegui ativar o movimento: ' + e.message; }
+}
+function disableMotion(){
+  window.removeEventListener('deviceorientation', onOri, true);
+  motionOn = false; $('#bMotion').classList.remove('on'); $('#bMotion').textContent = 'Ativar movimento';
+  try{ wake && wake.release(); }catch{}
+}
+function onOri(e){
+  if(e.alpha == null) return;
+  const ang = (screen.orientation && screen.orientation.angle) || window.orientation || 0;
+  qRaw = orientToQuat(e.alpha, e.beta, e.gamma, ang);
+}
+function center(){ yawOff = headingYaw(qRaw); qSm = [0, 0, 0, 1]; }
+
+$('#bMotion').onclick = () => motionOn ? disableMotion() : enableMotion();
+$('#bCenter').onclick = center;
+$('#bPause').onclick = () => { paused = !paused; $('#bPause').textContent = paused ? 'Retomar' : 'Pausar'; $('#bPause').classList.toggle('on', paused); };
+$('#bExit').onclick = () => { disableMotion(); stopLoops(); cleanup(); history.replaceState(null, '', location.pathname); show('home'); };
+$('#sens').value = sens; $('#sensTxt').textContent = sens.toFixed(1) + 'x';
+$('#sens').oninput = e => { sens = +e.target.value; $('#sensTxt').textContent = sens.toFixed(1) + 'x'; LS.set('sens', sens); };
+
+function markSeg(sel, v){ document.querySelectorAll(sel + ' button').forEach(b => b.classList.toggle('sel', b.dataset.q === v)); }
+markSeg('#qSeg', pQual);
+$('#qSeg').onclick = e => { const q = e.target.dataset.q; if(!q) return; pQual = q; LS.set('pQual', q); markSeg('#qSeg', q); if(conn && conn.open) startLoops(); };
+
+/* joystick */
+const stick = $('#stick'), knob = $('#knob'); let sid = null;
+function moveStick(e){
+  const r = stick.getBoundingClientRect();
+  let dx = (e.clientX - (r.left + r.width/2)) / (r.width/2), dy = (e.clientY - (r.top + r.height/2)) / (r.height/2);
+  const l = Math.hypot(dx, dy); if(l > 1){ dx /= l; dy /= l; }
+  joy = [dx, -dy];
+  knob.style.transform = `translate(calc(-50% + ${dx * r.width * 0.3}px), calc(-50% + ${dy * r.width * 0.3}px))`;
+}
+stick.addEventListener('pointerdown', e => { sid = e.pointerId; stick.setPointerCapture(sid); moveStick(e); });
+stick.addEventListener('pointermove', e => { if(e.pointerId === sid) moveStick(e); });
+const endStick = e => { if(e.pointerId === sid){ sid = null; joy = [0, 0]; knob.style.transform = 'translate(-50%,-50%)'; } };
+stick.addEventListener('pointerup', endStick); stick.addEventListener('pointercancel', endStick);
+
+/* botões */
+document.querySelectorAll('.hold').forEach(el => {
+  const k = el.dataset.b;
+  const set = on => {
+    el.classList.toggle('down', on);
+    if(k === 'trig') trig = on ? 1 : 0;
+    else mask = on ? (mask | BIT[k]) : (mask & ~BIT[k]);
+    if(on && navigator.vibrate) navigator.vibrate(8);
+  };
+  el.addEventListener('pointerdown', e => { el.setPointerCapture(e.pointerId); set(true); });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => el.addEventListener(ev, () => set(false)));
+  el.addEventListener('contextmenu', e => e.preventDefault());
+});
+
+/* ===================== PC ===================== */
+let pcQual = LS.get('pcQual', 'leve'), side = LS.get('side', 'right');
+const phone = { q: [0, 0, 0, 1], j: [0, 0], b: 0, tr: 0, last: 0 };
+let pkts = 0, stream = null, landmarker = null, lastDetect = 0, detFps = 0, detCount = 0, detT = performance.now();
+const handState = { left: { pinch: false, fist: false }, right: { pinch: false, fist: false } };
+let hands = { left: null, right: null };
+let ws = null, wsT = null, loopOn = false;
+let phonePeerId = null, screenStream = null, screenCall = null;
+const view = $('#view'), vctx = view.getContext('2d'), cam = $('#cam');
+
+function startPC(){
+  show('pc'); cleanup();
+  setChip('#cNet', 'warn', 'Rede…'); setChip('#cPhone', '', 'Celular'); setChip('#cCam', '', 'Webcam'); setChip('#cBr', '', 'Bridge');
+  if(typeof Peer === 'undefined'){ setChip('#cNet', 'bad', 'PeerJS indisponível'); return; }
+  let code = genCode();
+  const open = () => {
+    peer = new Peer('dqlite-' + code, { config: ICE, debug: 0 });
+    peer.on('open', () => { setChip('#cNet', 'ok', 'Rede ok'); renderInvite(code); });
+    peer.on('error', e => {
+      if(e.type === 'unavailable-id'){ code = genCode(); try{ peer.destroy(); }catch{} open(); }
+      else setChip('#cNet', 'bad', 'Erro: ' + e.type);
+    });
+    peer.on('connection', c => {
+      if(conn) try{ conn.close(); }catch{}
+      conn = c;
+      c.on('open', () => setChip('#cPhone', 'ok', 'Celular conectado'));
+      c.on('data', onPhoneData);
+      c.on('close', () => { setChip('#cPhone', 'warn', 'Celular saiu'); });
+    });
+  };
+  open();
+  if(!loopOn){ loopOn = true; requestAnimationFrame(pcLoop); }
+}
+
+function renderInvite(code){
+  $('#code').textContent = code;
+  const url = location.origin + location.pathname + '?c=' + code;
+  $('#link').textContent = url;
+  const box = $('#qr'); box.textContent = '';
+  const s = document.createElement('script');
+  s.src = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js';
+  s.onload = () => { try{ const qr = window.qrcode(0, 'M'); qr.addData(url); qr.make(); box.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 2 }); }catch{} };
+  s.onerror = () => { box.style.display = 'none'; };
+  document.head.appendChild(s);
+}
+
+function onPhoneData(d){
+  if(d.t === 'hello' && typeof d.peerId === 'string'){ phonePeerId=d.peerId; $('#pcInfo').textContent='Celular conectado. Quando quiser, clique em “Transmitir tela ao VR” para compartilhar a tela do PC.'; }
+  else if(d.t === 's'){ phone.q = d.q; phone.j = d.j; phone.b = d.b; phone.tr = d.tr; phone.last = performance.now(); pkts++; }
+  else if(d.t === 'ping'){ try{ conn.send({ t: 'pong', ts: d.ts }); }catch{} }
+}
+
+/* ---- transmissão de tela PC -> celular (WebRTC pelo PeerJS) ---- */
+async function startScreenShare(){
+  if(!navigator.mediaDevices?.getDisplayMedia){ alert('Este navegador não disponibilizou captura de tela. Abra o site HTTPS no Opera GX atualizado.'); return; }
+  if(!peer || !phonePeerId){ alert('Primeiro conecte o celular usando o código de 5 letras.'); return; }
+  try{
+    screenStream = await navigator.mediaDevices.getDisplayMedia({video:{frameRate:{ideal:30,max:30}},audio:false});
+    const track=screenStream.getVideoTracks()[0];
+    if(!track) throw new Error('Nenhuma tela foi selecionada.');
+    screenCall = peer.call(phonePeerId,screenStream,{metadata:{kind:'diy-quest-screen'}});
+    if(!screenCall) throw new Error('Não foi possível iniciar a chamada de vídeo.');
+    screenCall.on('close',()=>{ stopScreenShare(false); });
+    screenCall.on('error',()=>{ setChip('#cPhone','bad','Erro na transmissão'); stopScreenShare(false); });
+    track.addEventListener('ended',()=>stopScreenShare());
+    $('#bShareScreen').disabled=true; $('#bStopScreen').disabled=false;
+    $('#pcInfo').textContent='Tela sendo transmitida ao celular. Para ver em VR, abra o Modo VR no celular.';
+    setChip('#cPhone','ok','Celular · recebendo vídeo');
+  }catch(e){
+    stopScreenShare(false);
+    if(e.name!=='NotAllowedError') alert('Não consegui compartilhar a tela: '+(e.message||e));
+    else $('#pcInfo').textContent='Compartilhamento cancelado. Clique novamente quando quiser.';
+  }
+}
+function stopScreenShare(closeCall=true){
+  if(closeCall && screenCall){ try{screenCall.close();}catch{} }
+  screenCall=null;
+  if(screenStream){ screenStream.getTracks().forEach(t=>{try{t.stop();}catch{}}); }
+  screenStream=null;
+  const b1=$('#bShareScreen'),b2=$('#bStopScreen'); if(b1)b1.disabled=false; if(b2)b2.disabled=true;
+  if($('#pcInfo')) $('#pcInfo').textContent='Compartilhamento de tela parado. Webcam e controle continuam funcionando.';
+}
+$('#bShareScreen').addEventListener('click',startScreenShare);
+$('#bStopScreen').addEventListener('click',()=>stopScreenShare());
+
+/* ---- webcam + MediaPipe ---- */
+async function camOn(){
+  $('#bCam').disabled = true;
+  try{
+    setChip('#cCam', 'warn', 'Carregando modelo…');
+    if(!landmarker){
+      const V = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+      const vision = await import(V + '/vision_bundle.mjs');
+      const files = await vision.FilesetResolver.forVisionTasks(V + '/wasm');
+      const model = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+      const mk = delegate => vision.HandLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: model, delegate }, runningMode: 'VIDEO', numHands: 2 });
+      try{ landmarker = await mk('GPU'); }catch{ landmarker = await mk('CPU'); }
+    }
+    const [w, h] = QUALITY[pcQual].cam;
+    stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: w }, height: { ideal: h }, facingMode: 'user', frameRate: { ideal: 30 } }, audio: false });
+    cam.srcObject = stream; await cam.play();
+    view.width = cam.videoWidth || w; view.height = cam.videoHeight || h;
+    $('#stage').style.aspectRatio = view.width + '/' + view.height;
+    $('#stageMsg').hidden = true;
+    $('#bCam').textContent = 'Desligar webcam'; $('#bCam').disabled = false;
+    setChip('#cCam', 'ok', 'Webcam ' + view.width + '×' + view.height);
+  }catch(e){
+    setChip('#cCam', 'bad', 'Falhou: ' + (e.name || e.message));
+    $('#bCam').disabled = false; camOff(true);
+  }
+}
+function camOff(keepMsg){
+  if(stream){ stream.getTracks().forEach(t => t.stop()); stream = null; }
+  cam.srcObject = null; hands = { left: null, right: null };
+  $('#bCam').textContent = 'Ligar webcam'; $('#stageMsg').hidden = false;
+  if(!keepMsg) setChip('#cCam', '', 'Webcam');
+}
+$('#bCam').onclick = () => stream ? camOff() : camOn();
+
+const CONN = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+function readHands(res){
+  const out = { left: null, right: null };
+  (res.landmarks || []).forEach((lm, i) => {
+    const label = res.handedness?.[i]?.[0]?.categoryName;
+    const sd = label === 'Left' ? 'right' : 'left';              // frame sem espelho: MediaPipe inverte o lado
+    const palm = dist(lm[0], lm[9]) || 1e-3;
+    const st = handState[sd];
+    const pr = dist(lm[4], lm[8]) / palm;
+    st.pinch = st.pinch ? pr < 0.45 : pr < 0.30;
+    const fr = [8, 12, 16, 20].reduce((s, k) => s + dist(lm[k], lm[0]), 0) / 4 / palm;
+    st.fist = st.fist ? fr < 1.40 : fr < 1.15;
+    out[sd] = {
+      lm,
+      pos: [Math.round(((1 - lm[0].x) * 2 - 1) * 1000) / 1000, Math.round((1 - lm[0].y * 2) * 1000) / 1000, Math.round(clamp(0.12 / palm, 0, 3) * 100) / 100],
+      pinch: st.pinch, fist: st.fist
+    };
+  });
+  hands = out;
+}
+
+function pcLoop(now){
+  requestAnimationFrame(pcLoop);
+  if(landmarker && stream && cam.readyState >= 2 && now - lastDetect >= 1000 / QUALITY[pcQual].detectHz){
+    lastDetect = now;
+    try{ readHands(landmarker.detectForVideo(cam, now)); detCount++; }catch{}
+  }
+  if(now - detT > 1000){
+    detFps = detCount; detCount = 0; detT = now;
+    const phoneOk = now - phone.last < 1500;
+    if(conn && conn.open) setChip('#cPhone', phoneOk ? 'ok' : 'warn', phoneOk ? 'Celular · ' + pkts + ' pkt/s' : 'Celular parado');
+    $('#stats').textContent = stream ? detFps + ' det/s' : '';
+    pkts = 0;
+  }
+  draw();
+}
+
+/* ---- estado combinado (celular + mãos) ---- */
+function buildState(){
+  const phoneOk = performance.now() - phone.last < 1500;
+  const h = hands[side];
+  const ctrl = (phoneOk || h) ? {
+    side,
+    pos: h ? h.pos : null,
+    q: phone.q,
+    trigger: Math.max(phoneOk ? phone.tr : 0, h && h.pinch ? 1 : 0),
+    grip: !!((phoneOk && (phone.b & 16)) || (h && h.fist))
+  } : null;
+  const hs = s => hands[s] ? { pos: hands[s].pos, pinch: hands[s].pinch, fist: hands[s].fist } : null;
+  return {
+    ts: Date.now(),
+    phone: phoneOk ? { q: phone.q, j: phone.j, b: phone.b, tr: phone.tr } : null,
+    hands: { left: hs('left'), right: hs('right') },
+    ctrl
+  };
+}
+
+let lastPinch = false;
+function draw(){
+  const W = view.width, H = view.height;
+  vctx.clearRect(0, 0, W, H);
+  for(const sd of ['left', 'right']){
+    const h = hands[sd]; if(!h) continue;
+    const col = sd === 'right' ? '#ffb454' : '#4da3ff';
+    const P = p => [(1 - p.x) * W, p.y * H];
+    vctx.strokeStyle = col; vctx.lineWidth = Math.max(2, W / 240); vctx.lineCap = 'round';
+    vctx.beginPath();
+    for(const [a, b] of CONN){ const A = P(h.lm[a]), B = P(h.lm[b]); vctx.moveTo(A[0], A[1]); vctx.lineTo(B[0], B[1]); }
+    vctx.stroke();
+    vctx.fillStyle = h.pinch ? '#3ddc97' : col;
+    for(const k of [4, 8]){ const p = P(h.lm[k]); vctx.beginPath(); vctx.arc(p[0], p[1], W / 90, 0, 7); vctx.fill(); }
+    // gizmo de rotação do celular na mão escolhida
+    if(sd === side && performance.now() - phone.last < 1500){
+      const o = P(h.lm[0]), L = W / 7, [x, y, z, w] = phone.q;
+      const ax = [[1 - 2*(y*y + z*z), 2*(x*y + w*z)], [2*(x*y - w*z), 1 - 2*(x*x + z*z)], [2*(x*z + w*y), 2*(y*z - w*x)]];
+      const cols = ['#ff6b6b', '#3ddc97', '#4da3ff'];
+      ax.forEach((v, i) => { vctx.strokeStyle = cols[i]; vctx.lineWidth = 3; vctx.beginPath(); vctx.moveTo(o[0], o[1]); vctx.lineTo(o[0] - v[0] * L, o[1] - v[1] * L); vctx.stroke(); });
+    }
+  }
+  const pinchNow = !!(hands[side] && hands[side].pinch);
+  if(pinchNow && !lastPinch && conn && conn.open){ try{ conn.send({ t: 'rumble', ms: 20 }); }catch{} }
+  lastPinch = pinchNow;
+}
+
+/* ---- bridge local ---- */
+function brConnect(){
+  try{ ws && ws.close(); }catch{}
+  setChip('#cBr', 'warn', 'Bridge…');
+  try{ ws = new WebSocket($('#brUrl').value.trim()); }catch(e){ setChip('#cBr', 'bad', 'URL inválida'); return; }
+  ws.onopen = () => { setChip('#cBr', 'ok', 'Bridge ok'); $('#bBr').textContent = 'Desconectar'; clearInterval(wsT); wsT = setInterval(() => { if(ws && ws.readyState === 1) ws.send(JSON.stringify(buildState())); }, 1000 / 60); };
+  ws.onclose = () => { setChip('#cBr', '', 'Bridge'); $('#bBr').textContent = 'Conectar'; clearInterval(wsT); };
+  ws.onerror = () => setChip('#cBr', 'bad', 'Sem bridge');
+}
+$('#bBr').onclick = () => (ws && ws.readyState <= 1) ? ws.close() : brConnect();
+
+/* ---- config PC ---- */
+markSeg('#qSegPC', pcQual); $('#side').value = side;
+$('#qSegPC').onclick = e => { const q = e.target.dataset.q; if(!q) return; pcQual = q; LS.set('pcQual', q); markSeg('#qSegPC', q); if(stream){ camOff(true); camOn(); } };
+$('#side').onchange = e => { side = e.target.value; LS.set('side', side); };
+$('#bBack').onclick = () => { camOff(); try{ ws && ws.close(); }catch{} cleanup(); show('home'); };
+
+/* ===================== VR DE TESTE NO CELULAR =====================
+   Jogo 3D leve independente: duas câmeras, uma por lente, giroscópio.
+   Não altera o fluxo de conexão PC/celular existente.
+==================================================================== */
+const vrRoot = $('#vrTest');
+const vrCanvas = $('#vrCanvas');
+let vrRenderer = null, vrScene = null, vrCameraL = null, vrCameraR = null;
+let vrAnim = 0, vrMotionEnabled = false, vrBaseQuat = null;
+let vrThree = null, vrObjects = [], vrClockStart = 0;
+let vrIPD = 0.064, vrLens = 1;
+let vrDeviceQuat = null;
+
+function vrSetStatus(s){ $('#vrStatus').textContent = s; }
+
+async function vrEnter(){
+  vrRoot.hidden = false;
+  document.body.style.overflow = 'hidden';
+  try{
+    if(!vrThree){
+      vrSetStatus('Carregando motor 3D…');
+      vrThree = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js');
+    }
+    vrBuildScene();
+    vrRenderLoop();
+    vrSetStatus('Jogo 3D ativo · mova o celular');
+  }catch(e){
+    vrSetStatus('Erro ao iniciar 3D: ' + (e.message || e));
+  }
+}
+function vrBuildScene(){
+  const T = vrThree;
+  if(vrRenderer){ vrRenderer.dispose(); vrRenderer = null; }
+  vrRenderer = new T.WebGLRenderer({canvas:vrCanvas,antialias:false,powerPreference:'low-power'});
+  vrRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+  vrRenderer.setSize(window.innerWidth,window.innerHeight,false);
+  vrRenderer.setScissorTest(true);
+  vrRenderer.outputColorSpace = T.SRGBColorSpace;
+
+  vrScene = new T.Scene();
+  vrScene.background = new T.Color(0x071020);
+  vrScene.fog = new T.Fog(0x071020, 8, 28);
+
+  const ambient = new T.HemisphereLight(0xbad8ff,0x26304a,2.0);
+  vrScene.add(ambient);
+  const light = new T.DirectionalLight(0xffffff,2.0);
+  light.position.set(-3,6,5); vrScene.add(light);
+
+  const floor = new T.Mesh(
+    new T.PlaneGeometry(40,40),
+    new T.MeshStandardMaterial({color:0x17243a,roughness:1,metalness:0})
+  );
+  floor.rotation.x = -Math.PI/2; floor.position.y = -2.2; vrScene.add(floor);
+
+  const grid = new T.GridHelper(40,40,0x3c6b9c,0x263b58);
+  grid.position.y = -2.18; vrScene.add(grid);
+
+  const sphereGeo = new T.SphereGeometry(0.22,12,8);
+  const colors = [0x4da3ff,0x3ddc97,0xffb454,0xc084fc,0xff6b8a];
+  for(let i=0;i<18;i++){
+    const mat = new T.MeshStandardMaterial({color:colors[i%colors.length],roughness:.45,metalness:.15});
+    const mesh = new T.Mesh(i%3===0 ? new T.TorusGeometry(.25,.07,8,16) : sphereGeo,mat);
+    mesh.position.set(((i%6)-2.5)*1.25, ((Math.floor(i/6))-1)*1.15, -3.5-(i%4)*1.5);
+    if(i%3===0) mesh.rotation.x = Math.PI/2;
+    vrScene.add(mesh); vrObjects.push(mesh);
+  }
+
+  // Alvos grandes e coloridos para perceber profundidade e paralaxe.
+  const boxGeo = new T.BoxGeometry(.65,.65,.65);
+  for(let i=0;i<5;i++){
+    const box = new T.Mesh(boxGeo,new T.MeshStandardMaterial({
+      color:colors[(i+2)%colors.length],roughness:.35,metalness:.2
+    }));
+    box.position.set((i-2)*1.45, .15 + (i%2)*.7, -7.5);
+    vrScene.add(box); vrObjects.push(box);
+  }
+
+  vrCameraL = new T.PerspectiveCamera(76,1,.05,60);
+  vrCameraR = new T.PerspectiveCamera(76,1,.05,60);
+  vrCameraL.position.set(-vrIPD/2,0,0);
+  vrCameraR.position.set(vrIPD/2,0,0);
+  vrApplyLens();
+  vrResize();
+}
+function vrApplyLens(){
+  if(!vrCameraL || !vrCameraR) return;
+  // FOV ajustável para um enquadramento simples no VR Box.
+  vrCameraL.fov = vrCameraR.fov = 76 / vrLens;
+  vrCameraL.updateProjectionMatrix(); vrCameraR.updateProjectionMatrix();
+}
+function vrResize(){
+  if(!vrRenderer) return;
+  const w = window.innerWidth, h = window.innerHeight;
+  vrRenderer.setSize(w,h,false);
+  vrCameraL.aspect = vrCameraR.aspect = (w/2)/h;
+  vrCameraL.position.x = -vrIPD/2;
+  vrCameraR.position.x = vrIPD/2;
+  vrApplyLens();
+}
+function vrRenderLoop(){
+  cancelAnimationFrame(vrAnim);
+  const T = vrThree;
+  const render = (now) => {
+    if(vrRoot.hidden || !vrRenderer) return;
+    vrAnim = requestAnimationFrame(render);
+    const t = now * .001;
+    vrObjects.forEach((o,i)=>{
+      o.rotation.y += .002 + (i%3)*.0007;
+      o.position.y += Math.sin(t*1.2+i)*.0008;
+    });
+    if(vrDeviceQuat){
+      const q = new T.Quaternion(vrDeviceQuat.x,vrDeviceQuat.y,vrDeviceQuat.z,vrDeviceQuat.w);
+      if(vrBaseQuat){
+        const inv = vrBaseQuat.clone().invert();
+        q.multiply(inv);
+      }
+      vrCameraL.quaternion.copy(q);
+      vrCameraR.quaternion.copy(q);
+    }else{
+      vrCameraL.rotation.y = Math.sin(t*.18)*.04;
+      vrCameraR.rotation.y = vrCameraL.rotation.y;
+    }
+
+    const w = window.innerWidth, h = window.innerHeight, half = Math.floor(w/2);
+    vrRenderer.setScissor(0,0,half,h); vrRenderer.setViewport(0,0,half,h);
+    vrRenderer.render(vrScene,vrCameraL);
+    vrRenderer.setScissor(half,0,w-half,h); vrRenderer.setViewport(half,0,w-half,h);
+    vrRenderer.render(vrScene,vrCameraR);
+  };
+  vrAnim = requestAnimationFrame(render);
+}
+function vrOnOrientation(e){
+  if(!vrThree || e.alpha == null) return;
+  const T = vrThree;
+  const alpha = T.MathUtils.degToRad(e.alpha);
+  const beta = T.MathUtils.degToRad(e.beta);
+  const gamma = T.MathUtils.degToRad(e.gamma);
+  const orient = T.MathUtils.degToRad((screen.orientation && screen.orientation.angle) || window.orientation || 0);
+  const zee = new T.Vector3(0,0,1), euler = new T.Euler(), q = new T.Quaternion();
+  euler.set(beta,alpha,-gamma,'YXZ');
+  q.setFromEuler(euler);
+  q.multiply(new T.Quaternion(-Math.sqrt(.5),0,0,Math.sqrt(.5)));
+  q.multiply(new T.Quaternion().setFromAxisAngle(zee,-orient));
+  vrDeviceQuat = q;
+}
+async function vrEnableMotion(){
+  try{
+    if(typeof DeviceOrientationEvent !== 'undefined' &&
+       typeof DeviceOrientationEvent.requestPermission === 'function'){
+      const permission = await DeviceOrientationEvent.requestPermission();
+      if(permission !== 'granted') throw new Error('permissão de movimento negada');
+    }
+    window.addEventListener('deviceorientation',vrOnOrientation,true);
+    vrMotionEnabled = true;
+    $('#vrMotion').textContent = 'Giroscópio ligado';
+    $('#vrMotion').classList.add('on');
+    vrSetStatus('Giroscópio ligado · toque em Centralizar');
+    vrCenter();
+  }catch(e){ vrSetStatus('Não foi possível ativar: '+e.message); }
+}
+function vrCenter(){
+  if(vrDeviceQuat && vrThree) vrBaseQuat = new vrThree.Quaternion(
+    vrDeviceQuat.x,vrDeviceQuat.y,vrDeviceQuat.z,vrDeviceQuat.w
+  );
+  vrSetStatus('Visão centralizada');
+}
+function vrExit(){
+  cancelAnimationFrame(vrAnim);
+  window.removeEventListener('deviceorientation',vrOnOrientation,true);
+  vrMotionEnabled = false; vrDeviceQuat = null; vrBaseQuat = null;
+  vrRoot.hidden = true; document.body.style.overflow = '';
+  if(vrRenderer){ vrRenderer.setAnimationLoop(null); }
+}
+$('#bVR')?.addEventListener('click',vrEnter);
+$('#vrExit').addEventListener('click',vrExit);
+$('#vrCenter').addEventListener('click',vrCenter);
+$('#vrMotion').addEventListener('click',vrEnableMotion);
+$('#vrFullscreen').addEventListener('click',async()=>{
+  try{
+    if(!document.fullscreenElement) await vrRoot.requestFullscreen();
+    else await document.exitFullscreen();
+  }catch(e){ vrSetStatus('Tela cheia não disponível neste navegador'); }
+});
+$('#vrIPD').addEventListener('input',e=>{
+  vrIPD = +e.target.value;
+  if(vrCameraL && vrCameraR){ vrCameraL.position.x=-vrIPD/2; vrCameraR.position.x=vrIPD/2; }
+});
+$('#vrLens').addEventListener('input',e=>{ vrLens=+e.target.value; vrApplyLens(); });
+window.addEventListener('resize',vrResize);
+
+</script>
+</body>
+</html>
