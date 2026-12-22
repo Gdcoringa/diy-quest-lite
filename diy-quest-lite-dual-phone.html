@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#080d18">
+<title>DIY Quest Lite — VR + Controle em 2 celulares</title>
+<style>
+:root{color-scheme:dark;--bg:#080d18;--card:#111a2e;--line:#263858;--txt:#e8eefc;--mut:#9aacca;--blue:#4da3ff;--green:#3ddc97}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--txt);font:15px system-ui,Arial}
+button,input{font:inherit}button{border:1px solid var(--line);border-radius:12px;padding:12px 15px;background:#172541;color:var(--txt);font-weight:700;touch-action:manipulation}
+button.primary{background:var(--blue);color:#061326;border-color:var(--blue)}
+button:disabled{opacity:.45}
+input{background:#0b1426;border:1px solid var(--line);border-radius:10px;color:white;padding:12px;width:100%;text-transform:uppercase;letter-spacing:3px}
+.page{height:100%;overflow:auto;padding:16px;max-width:760px;margin:auto;display:flex;flex-direction:column;gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+h1{font-size:21px;margin:0}h2{font-size:17px;margin:0 0 8px}p{color:var(--mut);margin:7px 0}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.small{font-size:12px;color:var(--mut)}
+#roomCode{font-size:30px;font-weight:900;letter-spacing:6px;color:var(--green);text-align:center;padding:8px}
+#vrCanvas{position:fixed;inset:0;width:100%;height:100%;display:none;touch-action:none}
+#vrHud{position:fixed;left:10px;right:10px;top:8px;display:none;justify-content:space-between;pointer-events:none;text-shadow:0 2px 4px #000}
+#vrHud button{pointer-events:auto;padding:8px 11px;background:#101827cc}
+#controller{display:none;height:100dvh;padding:12px;gap:12px;grid-template-rows:auto 1fr auto;user-select:none;touch-action:none}
+#controller .top{display:flex;justify-content:space-between;align-items:center}
+#pad{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:12px;min-height:0}
+#stick{width:min(42vw,220px);aspect-ratio:1;border-radius:50%;border:2px solid #496183;background:radial-gradient(#253b5e,#0b1426);position:relative;touch-action:none;margin:auto}
+#knob{position:absolute;width:38%;height:38%;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%;background:#4da3ff;box-shadow:0 3px 14px #0009;pointer-events:none}
+#buttons{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:8px;width:min(42vw,220px);aspect-ratio:1;margin:auto}
+#buttons button{border-radius:50%;padding:0;font-size:clamp(17px,4vw,25px);touch-action:none}
+#buttons .Y{grid-area:1/2}#buttons .X{grid-area:2/1}#buttons .B{grid-area:2/3}#buttons .A{grid-area:3/2}
+#buttons button.down,#trig.down,#grip.down{background:var(--green);color:#04150d}
+#controller .bottom{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+#controller .bottom button{padding:16px 5px}
+#status{font-size:12px;color:var(--mut);text-align:center}
+@media(orientation:landscape) and (max-height:520px){#controller{padding:6px;gap:5px}#pad{grid-template-columns:1fr 1fr}#stick,#buttons{width:min(36vh,180px)}#controller .bottom button{padding:9px}}
+</style>
+</head>
+<body>
+<main id="home" class="page">
+<header><h1>DIY Quest Lite <span class="small">· Sala VR de 2 celulares</span></h1><p>Um celular fica no óculos VR. O outro vira controle sem fio. Não precisa deixar o PC ligado.</p></header>
+<section class="card">
+<h2>1 · Celular que vai ficar no VR</h2>
+<p>Abra esta página no celular que ficará dentro do VR Box e crie a sala.</p>
+<button class="primary" id="create">Criar sala VR</button>
+<div id="hostInfo" hidden><div id="roomCode">-----</div><p class="small" style="text-align:center">Digite este código no segundo celular.</p><div class="row"><button id="copy">Copiar código</button><button id="startVR" class="primary">Entrar no modo VR</button></div></div>
+</section>
+<section class="card">
+<h2>2 · Segundo celular (controle)</h2>
+<p>Abra a mesma página no segundo celular e digite o código mostrado no VR.</p>
+<div class="row"><input id="joinCode" maxlength="5" placeholder="CÓDIGO DA SALA"><button class="primary" id="join">Conectar</button></div>
+</section>
+<section class="card">
+<h2>Como funciona</h2>
+<p>• A conexão de controle é direta entre os celulares (WebRTC).</p>
+<p>• A internet é usada para localizar a sala; o vídeo e os comandos não passam por um PC.</p>
+<p>• Use Chrome/Edge atualizado e permita sensores de movimento. Para usar no VR Box, o modo paisagem divide a imagem em dois olhos.</p>
+<p class="small">Esta é uma página adicional de teste. Ela não substitui nem altera os recursos atuais do DIY Quest Lite.</p>
+</section>
+<div id="homeStatus" class="small">Pronto para conectar.</div>
+</main>
+<canvas id="vrCanvas"></canvas>
+<div id="vrHud"><span id="vrState">Sala criada</span><button id="leaveVR">Sair</button></div>
+<section id="controller">
+ <div class="top"><b>CONTROLE REMOTO</b><span id="ctrlState" class="small">Conectando…</span></div>
+ <div id="pad"><div id="stick"><div id="knob"></div></div><div id="buttons"><button class="Y" data-key="Y">Y</button><button class="X" data-key="X">X</button><button class="B" data-key="B">B</button><button class="A" data-key="A">A</button></div></div>
+ <div class="bottom"><button id="trig" data-key="trig">GATILHO</button><button id="grip" data-key="grip">GRIP</button><button id="menu" data-key="menu">MENU</button></div>
+ <div id="status">Toque nos botões ou mova o analógico.</div>
+</section>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+(()=>{
+const $=s=>document.querySelector(s), home=$('#home'), canvas=$('#vrCanvas'), hud=$('#vrHud'), controller=$('#controller');
+const alphabet='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+let peer=null,conn=null,role='',room='',renderer=null,scene=null,camera=null,stereo=null,raf=0;
+let headQ=[0,0,0,1],joy=[0,0],buttons={A:0,B:0,X:0,Y:0,trig:0,grip:0,menu:0},lastButtons={},motion=false,base=null,screenMesh=null,screenHue=0,homePosition=null;
+const status=t=>$('#homeStatus').textContent=t;
+function makeCode(){let s='';for(let i=0;i<5;i++)s+=alphabet[Math.random()*alphabet.length|0];return s}
+function cleanup(){if(conn){try{conn.close()}catch{}}if(peer){try{peer.destroy()}catch{}}conn=peer=null}
+function peerError(e){status('Falha de conexão: '+(e.type||e.message||'erro'))}
+function send(data){if(conn&&conn.open)conn.send(data)}
+$('#create').onclick=()=>{
+ cleanup();role='vr';room=makeCode();status('Criando sala…');
+ peer=new Peer('dqlite2-'+room,{debug:0});
+ peer.on('open',()=>{$('#roomCode').textContent=room;$('#hostInfo').hidden=false;status('Sala pronta. Abra o segundo celular e informe o código.');});
+ peer.on('connection',c=>{
+   if(conn){c.close();return}
+   conn=c;c.on('open',()=>{$('#vrState').textContent='Controle conectado';status('Controle conectado!');});
+   c.on('data',d=>{
+     if(!d||d.t!=='input')return;
+     joy=d.j||[0,0];const next=d.b||{};
+     for(const k of ['A','B','X','Y','trig','grip','menu']){
+       const pressed=!!next[k],was=!!lastButtons[k];
+       if(pressed&&!was)buttonAction(k);
+     }
+     lastButtons={...next};buttons=next;
+   });
+   c.on('close',()=>{$('#vrState').textContent='Controle desconectado';status('Controle desconectado. O código continua ativo.');conn=null;});
+ });
+ peer.on('error',peerError);
+};
+$('#copy').onclick=()=>navigator.clipboard?.writeText(room).then(()=>status('Código copiado.')).catch(()=>status('Código: '+room));
+$('#join').onclick=()=>{
+ room=$('#joinCode').value.trim().toUpperCase();if(room.length!==5){status('Digite os 5 caracteres do código.');return}
+ cleanup();role='controller';$('#home').style.display='none';controller.style.display='grid';$('#ctrlState').textContent='Conectando…';
+ peer=new Peer({debug:0});
+ peer.on('open',()=>{conn=peer.connect('dqlite2-'+room,{reliable:false,serialization:'json'});conn.on('open',()=>{$('#ctrlState').textContent='CONECTADO';$('#status').textContent='Conectado ao headset VR.';});conn.on('close',()=>{$('#ctrlState').textContent='DESCONECTADO';});});
+ peer.on('error',e=>{$('#ctrlState').textContent=e.type==='peer-unavailable'?'SALA NÃO ENCONTRADA':'ERRO';$('#status').textContent='Confira o código e tente novamente.';});
+};
+function sendInput(){send({t:'input',j:joy,b:buttons})}
+function setupPad(){
+ const stick=$('#stick'),knob=$('#knob');let pointer=null;
+ function move(e){const r=stick.getBoundingClientRect();let x=(e.clientX-r.left-r.width/2)/(r.width/2),y=(e.clientY-r.top-r.height/2)/(r.height/2),l=Math.hypot(x,y);if(l>1){x/=l;y/=l}joy=[+x.toFixed(2),+(-y).toFixed(2)];knob.style.transform=`translate(calc(-50% + ${x*r.width*.3}px),calc(-50% + ${y*r.width*.3}px))`;sendInput()}
+ stick.onpointerdown=e=>{pointer=e.pointerId;stick.setPointerCapture(pointer);move(e)};
+ stick.onpointermove=e=>{if(e.pointerId===pointer)move(e)};
+ function end(e){if(e.pointerId!==pointer)return;pointer=null;joy=[0,0];knob.style.transform='translate(-50%,-50%)';sendInput()}
+ stick.onpointerup=end;stick.onpointercancel=end;
+ document.querySelectorAll('[data-key]').forEach(b=>{
+   const k=b.dataset.key;
+   const set=v=>{buttons[k]=v?1:0;b.classList.toggle('down',!!v);sendInput()};
+   b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);set(1)});
+   ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,()=>set(0)));
+   b.addEventListener('contextmenu',e=>e.preventDefault());
+ });
+}
+setupPad();
+function quatFromDevice(e){
+ if(e.alpha==null||e.beta==null||e.gamma==null)return;
+ const a=e.alpha*Math.PI/180,b=e.beta*Math.PI/180,g=e.gamma*Math.PI/180;
+ const c1=Math.cos(b/2),c2=Math.cos(a/2),c3=Math.cos(-g/2),s1=Math.sin(b/2),s2=Math.sin(a/2),s3=Math.sin(-g/2);
+ let q=[s1*c2*c3+c1*s2*s3,c1*s2*c3-s1*c2*s3,c1*c2*s3-s1*s2*c3,c1*c2*c3+s1*s2*s3];
+ headQ=q;
+}
+async function enableMotion(){
+ try{
+  if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){
+   const p=await DeviceOrientationEvent.requestPermission();if(p!=='granted')throw Error('Permissão do sensor negada.');
+  }
+  window.addEventListener('deviceorientation',quatFromDevice,true);motion=true;$('#vrState').textContent='Movimento ativado';
+ }catch(e){$('#vrState').textContent=e.message}
+}
+function startScene(){
+ home.style.display='none';canvas.style.display='block';hud.style.display='flex';
+ if(!window.THREE){$('#vrState').textContent='Falha ao carregar o motor 3D';return}
+ renderer=new THREE.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'});
+ renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.3));renderer.setSize(innerWidth,innerHeight,false);
+ scene=new THREE.Scene();scene.background=new THREE.Color(0x101d32);scene.fog=new THREE.Fog(0x101d32,8,35);
+ camera=new THREE.PerspectiveCamera(76,innerWidth/innerHeight,.1,100);camera.position.set(0,1.6,5);
+ stereo=new THREE.StereoCamera();stereo.eyeSep=.064;
+ scene.add(new THREE.HemisphereLight(0xb9dcff,0x263044,2));
+ const light=new THREE.DirectionalLight(0xffffff,2);light.position.set(-3,8,5);scene.add(light);
+ const floor=new THREE.Mesh(new THREE.PlaneGeometry(80,80,40,40),new THREE.MeshStandardMaterial({color:0x182b40,wireframe:true}));floor.rotation.x=-Math.PI/2;floor.position.y=0;scene.add(floor);
+ const roomBox=new THREE.Mesh(new THREE.BoxGeometry(18,8,18),new THREE.MeshStandardMaterial({color:0x172b43,side:THREE.BackSide}));roomBox.position.y=4;scene.add(roomBox);
+ screenMesh=new THREE.Mesh(new THREE.PlaneGeometry(5.5,3.1),new THREE.MeshStandardMaterial({color:0x2879b8,emissive:0x092b50,emissiveIntensity:1}));screenMesh.position.set(0,2.4,-5);scene.add(screenMesh);
+ homePosition=new THREE.Vector3(0,1.6,5);
+ const title=makeText('DIY QUEST LITE',0xffffff);title.position.set(0,2.5,-4.94);scene.add(title);
+ const sub=makeText('SALA VR CON DOIS CELULARES',0x9ed4ff);sub.scale.set(.55,.55,.55);sub.position.set(0,1.9,-4.93);scene.add(sub);
+ for(let i=0;i<12;i++){const m=new THREE.Mesh(new THREE.BoxGeometry(.4,.4,.4),new THREE.MeshStandardMaterial({color:[0x4da3ff,0x3ddc97,0xffb454][i%3]}));m.position.set(Math.sin(i*2.4)*5,.5,Math.cos(i*2.4)*5);scene.add(m)}
+ enableMotion();if(screen.orientation?.lock)screen.orientation.lock('landscape').catch(()=>{});
+ render();
+}
+function makeText(text,color){const c=document.createElement('canvas');c.width=1024;c.height=180;const x=c.getContext('2d');x.clearRect(0,0,1024,180);x.fillStyle='#'+color.toString(16).padStart(6,'0');x.font='bold 76px Arial';x.textAlign='center';x.fillText(text,512,112);const t=new THREE.CanvasTexture(c);return new THREE.Mesh(new THREE.PlaneGeometry(4,0.7),new THREE.MeshBasicMaterial({map:t,transparent:true}))}
+function buttonAction(k){
+ if(!scene)return;
+ if(k==='A'){screenHue=(screenHue+55)%360;screenMesh.material.color.setHSL(screenHue/360,.72,.48);screenMesh.material.emissive.setHSL(screenHue/360,.8,.18);}
+ if(k==='B'){camera.position.copy(homePosition);joy=[0,0];}
+ if(k==='Y'){headQ=[0,0,0,1];}
+ if(k==='X'){scene.background=new THREE.Color(Math.random()*0xffffff);}
+ if(k==='menu'){$('#vrState').textContent='Controle conectado · A: tela · B: posição · X: cenário · Y: centralizar';}
+ if(k==='trig'){$('#vrState').textContent='Gatilho pressionado';}
+ if(k==='grip'){$('#vrState').textContent='Grip pressionado';}
+}
+function render(){
+ raf=requestAnimationFrame(render);
+ camera.quaternion.set(headQ[0],headQ[1],headQ[2],headQ[3]);
+ // Movimento do analógico: deslocamento suave no espaço.
+ const forward=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion);forward.y=0;forward.normalize();
+ const right=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion);right.y=0;right.normalize();
+ camera.position.addScaledVector(forward,joy[1]*.055);camera.position.addScaledVector(right,joy[0]*.055);
+ stereo.update(camera);const w=renderer.domElement.width,h=renderer.domElement.height;
+ renderer.setScissorTest(true);renderer.setScissor(0,0,Math.floor(w/2),h);renderer.setViewport(0,0,Math.floor(w/2),h);renderer.render(scene,stereo.cameraL);
+ renderer.setScissor(Math.floor(w/2),0,w-Math.floor(w/2),h);renderer.setViewport(Math.floor(w/2),0,w-Math.floor(w/2),h);renderer.render(scene,stereo.cameraR);renderer.setScissorTest(false);
+}
+$('#startVR').onclick=startScene;
+$('#leaveVR').onclick=()=>{cancelAnimationFrame(raf);window.removeEventListener('deviceorientation',quatFromDevice,true);renderer?.dispose();canvas.style.display='none';hud.style.display='none';home.style.display='flex';if(screen.orientation?.unlock)screen.orientation.unlock();};
+addEventListener('resize',()=>{if(renderer){renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()}});
+addEventListener('beforeunload',cleanup);
+})();
+</script>
+</body>
+</html>
