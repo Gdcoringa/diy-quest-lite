@@ -45,7 +45,7 @@ def controls(s):
     b = ph.get("b", 0)
     return dict(
         joy=ph.get("j", [0, 0]),
-        q=ct.get("q") or ph.get("q"),
+        q=(s.get("head") or {}).get("q") or ct.get("q") or ph.get("q"),   # no modo VR a cabeça vira a mira
         trigger=float(ct.get("trigger", ph.get("tr", 0))),
         grip=bool(ct.get("grip", b & BIT["GRIP"])),
         a=bool(b & BIT["A"]), b=bool(b & BIT["B"]), x=bool(b & BIT["X"]), y=bool(b & BIT["Y"]),
