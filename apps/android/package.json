@@ -1,0 +1,14 @@
+{
+  "name": "vrup-android",
+  "version": "3.4.0",
+  "private": true,
+  "description": "VrUp para Android (APK) - a mesma página, embalada com Capacitor.",
+  "scripts": {
+    "build:apk": "node scripts/build-android.js"
+  },
+  "dependencies": {
+    "@capacitor/android": "6.2.0",
+    "@capacitor/cli": "6.2.0",
+    "@capacitor/core": "6.2.0"
+  }
+}

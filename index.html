@@ -3,10 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#080d18">
-<title>DIY Quest Lite 3.0</title>
+<meta name="theme-color" content="#6824d6">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="VrUp">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-64.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<title>VrUp</title>
 <style>
-:root{--bg:#080d18;--card:#111a2e;--line:#22304d;--txt:#e8eefc;--mut:#8da0c4;--acc:#4da3ff;--ok:#3ddc97;--warn:#ffb454;--bad:#ff6b6b}
+:root{--bg:#080d18;--card:#111a2e;--line:#22304d;--txt:#e8eefc;--mut:#8da0c4;--acc:#a56bff;--ok:#3ddc97;--warn:#ffb454;--bad:#ff6b6b}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overscroll-behavior:none}
 body{min-height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
@@ -79,7 +85,7 @@ body.role-ctl #bVR{display:none}
 
 <!-- ========== INÍCIO ========== -->
 <main id="home" class="screen">
-  <header class="top"><h1>DIY Quest Lite <small>3.0 · modo leve</small></h1></header>
+  <header class="top"><h1 style="display:flex;align-items:center;gap:10px"><img src="icons/icon-64.png" alt="" width="40" height="40" style="border-radius:10px">VrUp <small>modo leve</small></h1></header>
   <div class="card">
     <p><b>Celular como controle + webcam do PC como mãos.</b> Tudo no navegador, sem instalar nada (o <code>bridge.py</code> é opcional, para usar em jogos).</p>
   </div>
@@ -226,6 +232,10 @@ body.role-ctl #bVR{display:none}
           <button class="btn" id="bBr">Conectar</button>
         </div>
         <p class="mut" style="font-size:12px">Rode <code>python bridge.py</code> no PC para virar gamepad virtual ou mouse/teclado.</p>
+        <div id="nativeBox" hidden style="margin-top:10px;border-top:1px solid var(--line);padding-top:10px">
+          <div class="row"><button class="btn" id="bNat">Ligar StormVR (UDP)</button><span class="chip" id="cNat"><i></i><span>StormVR</span></span></div>
+          <p class="mut" style="font-size:12px;margin:6px 0 0">Embutido neste app: manda o controle do celular para o <code>stormvr_gamepad.exe</code> ou o driver SteamVR (portas 5555/5558), sem Python.</p>
+        </div>
       </div>
       <div class="card mut" style="font-size:12px" id="pcInfo">
         Pinça (polegar + indicador) = gatilho · punho fechado = grip.
@@ -518,9 +528,9 @@ setInterval(() => { if(!vrOn) pollPad(); }, 60);
 
 /* ===================== PC ===================== */
 let pcQual = LS.get('pcQual', 'leve'), side = LS.get('side', 'right');
-const phone = { q: [0, 0, 0, 1], j: [0, 0], b: 0, tr: 0, m: 0, hd: 'R', pd: 0, mo: 0, last: 0 };
+const phone = { q: [0, 0, 0, 1], j: [0, 0], b: 0, tr: 0, m: 0, hd: 'R', pd: 0, mo: 0, last: -1e9 };
 let ctlConn = null;   // 2º celular (só controle)
-const pctl = { q: [0, 0, 0, 1], j: [0, 0], b: 0, tr: 0, m: 0, hd: 'R', pd: 0, mo: 0, last: 0 };
+const pctl = { q: [0, 0, 0, 1], j: [0, 0], b: 0, tr: 0, m: 0, hd: 'R', pd: 0, mo: 0, last: -1e9 };
 const fresh = s => performance.now() - s.last < 1500;
 /* fonte do controle: o 2º celular se estiver ativo; senão o celular principal */
 const ctlSrc = () => fresh(pctl) ? pctl : (fresh(phone) ? phone : null);
@@ -555,7 +565,7 @@ function startPC(){
         ctlConn = c;
         c.on('open', () => setChip('#cPhone', 'ok', '2º celular (controle) conectado'));
         c.on('data', d => onPhoneData(d, c, true));
-        c.on('close', () => { if(ctlConn === c){ ctlConn = null; pctl.last = 0; pctl.b = 0; } });
+        c.on('close', () => { if(ctlConn === c){ ctlConn = null; pctl.last = -1e9; pctl.b = 0; } });
         return;
       }
       if(conn) try{ conn.close(); }catch{}
@@ -994,7 +1004,7 @@ function media(){
 const stopAll = () => { lv.pause(); if(UI.src === 'yt') cmd({ c: 'pause' }); };
 
 function dHome(){
-  T('DIY Quest Lite', 640, 80, 56, '#fff', 'center');
+  T('VrUp', 640, 80, 56, '#fff', 'center');
   const hs = { pc: 'webcam do PC', phone: 'câmera do celular', off: 'sem mãos' }[handSrc];
   T((conn && conn.open ? 'PC conectado' : 'PC desconectado') + '   ·   mãos: ' + hs + '   ·   ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }), 640, 135, 24, '#8da0c4', 'center');
   const apps = [
@@ -1461,6 +1471,41 @@ function renderPcPad(now){
   $('#pcPadInfo').textContent = ok ? (sr === pctl ? '2º celular · ' : '') + 'mão ' + (sr.hd === 'L' ? 'esquerda' : 'direita') + (sr.pd ? ' · gamepad' : '') : 'celular não conectado';
 }
 buildController($('#pcCtl'), false);
+
+/* ---- StormVR UDP embutido (só no app Windows: window.vrupNative vem do preload do Electron) ---- */
+function stormPacket(s, seq, t0){   // mesmo formato do bridge.py: KbtPacketQ, 46 bytes
+  const ph = s.phone || {}, ct = s.ctrl || {};
+  const pinch = (ct.trigger || 0) > .5;
+  const bits = ((ph.b | 0) & 0x1FF) | (pinch ? BIT.trig : 0) | (ct.grip ? BIT.grip : 0);
+  const [qx, qy, qz, qw] = (s.head && s.head.q) || ct.q || ph.q || [0, 0, 0, 1];
+  const adc = (v, inv) => Math.max(0, Math.min(4095, 2048 + Math.round((inv ? -1 : 1) * Math.max(-1, Math.min(1, v)) * 1900)));
+  const j = ph.j || [0, 0], gy = ph.gy || [0, 0, 0], left = ph.hd === 'L';
+  const b = new ArrayBuffer(46), v = new DataView(b);
+  v.setUint32(0, 0x3151424B, true); v.setUint16(4, seq & 0xFFFF, true); v.setUint16(6, bits, true);
+  v.setUint16(8, adc(j[0], false), true); v.setUint16(10, adc(j[1], true), true);
+  [qw, qz, qx, qy].forEach((x, i) => v.setFloat32(12 + i * 4, x, true));   // w, x=q.z, y=q.x, z=q.y (referencial do driver)
+  gy.slice(0, 3).forEach((x, i) => v.setFloat32(28 + i * 4, x, true));
+  v.setUint32(40, (performance.now() - t0) >>> 0, true); v.setInt8(44, -40); v.setUint8(45, left ? 8 : 0);
+  return { bytes: new Uint8Array(b), port: left ? 5558 : 5555 };
+}
+let natT = null, natSeq = 0;
+if(window.vrupNative){
+  $('#nativeBox').hidden = false;
+  $('#bNat').onclick = () => {
+    if(natT){ clearInterval(natT); natT = null; $('#bNat').textContent = 'Ligar StormVR (UDP)'; setChip('#cNat', '', 'StormVR'); return; }
+    const t0 = performance.now();
+    natT = setInterval(() => {
+      const s = buildState(); if(!s.phone && !s.ctrl) return;
+      const p = stormPacket(s, ++natSeq, t0); window.vrupNative.udp(p.bytes, p.port);
+    }, 20);
+    $('#bNat').textContent = 'Desligar StormVR'; setChip('#cNat', 'ok', 'Enviando UDP');
+  };
+}
+window.__dq && Object.assign(window.__dq, { stormPacket });
+/* instalar como app (PWA): só em http(s) normal, não dentro do app Windows/Android */
+if('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && location.hostname !== 'localhost' && !window.vrupNative && !window.Capacitor){
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
 
 /* ---- início ---- */
 if(params.get('c')) startPhone(params.get('c').toUpperCase());

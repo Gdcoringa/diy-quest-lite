@@ -1,0 +1,8 @@
+node_modules/
+apps/android/android/
+apps/android/www/
+apps/android/*.apk
+apps/windows/app/
+apps/windows/dist/
+apps/windows/build/icon.ico
+__pycache__/

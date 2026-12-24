@@ -1,4 +1,6 @@
-# DIY Quest Lite 3.4 (modo leve)
+# VrUp 3.4 (modo leve)
+
+> Apps: veja `apps/README.md` (Windows .exe e Android .apk compilados pelo GitHub Actions) ou instale como app pelo navegador.
 
 Tudo no navegador. O celular vira o headset (VR Box) ou o controle, e o PC entrega tela, mãos (webcam) e espelho do que o celular vê.
 

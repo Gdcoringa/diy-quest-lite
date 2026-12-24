@@ -1,0 +1,34 @@
+{
+  "name": "vrup",
+  "productName": "VrUp",
+  "version": "3.4.0",
+  "description": "VrUp - VR leve: receptor para Windows (webcam como mãos, cinema, StormVR UDP embutido).",
+  "main": "main.js",
+  "author": "VrUp",
+  "license": "MIT",
+  "scripts": {
+    "sync": "node scripts/sync.js",
+    "start": "npm run sync && electron .",
+    "dist": "npm run sync && electron-builder --win --publish never",
+    "test": "node scripts/test-udp.js"
+  },
+  "devDependencies": {
+    "electron": "33.2.1",
+    "electron-builder": "25.1.8"
+  },
+  "build": {
+    "appId": "com.vrup.receiver",
+    "productName": "VrUp",
+    "directories": { "output": "dist", "buildResources": "build" },
+    "files": ["main.js", "preload.js", "udp.js", "app/**/*", "package.json"],
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        { "target": "nsis", "arch": ["x64"] },
+        { "target": "portable", "arch": ["x64"] }
+      ],
+      "artifactName": "VrUp-${version}-${target}.${ext}"
+    },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true }
+  }
+}
