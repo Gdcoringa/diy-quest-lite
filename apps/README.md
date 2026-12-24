@@ -5,7 +5,7 @@ A página `index.html` da raiz é a **fonte única**. Os dois apps só a embalam
 ## Compilar pelo GitHub (recomendado, nada para instalar)
 1. Suba este repositório no GitHub (já com a pasta `.github/workflows`).
 2. Aba **Actions → Build apps → Run workflow** (ou crie uma tag `v3.4.0` para publicar em *Releases*).
-3. Quando terminar, baixe os artefatos: **VrUp-android-apk** (`VrUp.apk`) e **VrUp-windows** (instalador `...-nsis.exe` e versão `...-portable.exe`).
+3. Quando terminar, baixe os artefatos: **VrUp-android-apk** (`VrUp.apk`) e **VrUp-windows** (instalador `...-setup.exe` e versão `...-portable.exe`).
 
 ## Windows (local)
 ```
