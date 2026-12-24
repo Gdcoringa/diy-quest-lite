@@ -90,6 +90,7 @@ def controls(s):
         bits=(b & 0x1FF) | (BIT["TRIGGER"] if pinch else 0) | (BIT["GRIP"] if ct.get("grip") else 0),
         left=(ph.get("hd") == "L"),
         have=bool(ph),
+        gyro=ph.get("gy") or [0.0, 0.0, 0.0],   # graus/s reais do giroscópio do celular (x=beta, y=gamma, z=alpha)
         joy=ph.get("j", [0, 0]),
         q=(s.get("head") or {}).get("q") or ct.get("q") or ph.get("q"),   # no modo VR a cabeça vira a mira
         trigger=1.0 if (b & BIT["TRIGGER"] or pinch) else 0.0,
@@ -148,7 +149,7 @@ def make_stormvr(args):
         jx, jy = c["joy"]
         seq[0] = (seq[0] + 1) & 0xFFFF
         pkt = PKT.pack(KBT_MAGIC_Q, seq[0], c["bits"] & 0x1FF, stick_adc(jx), stick_adc(jy, True),
-                       *qq, 0.0, 0.0, 0.0, int((time.monotonic() - t0) * 1000) & 0xFFFFFFFF, -40, flags)
+                       *qq, *[float(v) for v in c["gyro"][:3]], int((time.monotonic() - t0) * 1000) & 0xFFFFFFFF, -40, flags)
         sock.sendto(pkt, ("127.0.0.1", KBT_PORT_LEFT if left else KBT_PORT_RIGHT))
     return handle
 
