@@ -19,19 +19,42 @@
   "build": {
     "appId": "com.vrup.receiver",
     "productName": "VrUp",
-    "directories": { "output": "dist", "buildResources": "build" },
-    "files": ["main.js", "preload.js", "udp.js", "app/**/*", "package.json"],
-"win": {
-  "icon": "build/icon.ico",
-  "target": [
-    { "target": "nsis", "arch": ["x64"] },
-    { "target": "portable", "arch": ["x64"] }
-  ]
-},
-"nsis": {
-  "oneClick": false,
-  "allowToChangeInstallationDirectory": true,
-  "createDesktopShortcut": true
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
     },
+    "files": [
+      "main.js",
+      "preload.js",
+      "udp.js",
+      "app/**/*",
+      "package.json"
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "artifactName": "VrUp-${version}-setup.${ext}"
+    },
+    "portable": {
+      "artifactName": "VrUp-${version}-portable.${ext}"
+    }
   }
 }
