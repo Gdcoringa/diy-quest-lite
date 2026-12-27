@@ -74,6 +74,12 @@ code{background:#0d1730;padding:2px 6px;border-radius:6px}
 #pcCtl{width:min(100%,250px)}
 .ctl .cb.down{background:var(--ok);color:#04140c;border-color:var(--ok)}
 body.role-ctl #bVR{display:none}
+#vrRot{position:absolute;inset:0;z-index:5;display:none;align-items:center;justify-content:center;flex-direction:column;gap:10px;background:#080d18;color:#e8eefc;font:600 18px system-ui;text-align:center;padding:20px}
+#vrRot i{font-size:56px;font-style:normal;display:block;transform:rotate(90deg)}
+@media (orientation:portrait){#vr:not([hidden]) #vrRot{display:flex}}
+.pcrow{display:flex;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.pcrow b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pend{border-color:var(--acc)}
 .hid{position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none}
 #mbox{position:relative;background:#000;border-radius:10px;overflow:hidden;aspect-ratio:2.2/1}
 #mbox video{position:absolute;left:0;top:0;height:100%;width:100%;object-fit:fill}
@@ -106,6 +112,11 @@ body.role-ctl #bVR{display:none}
         <select id="roleSel"><option value="main">Principal (VR + controle)</option><option value="ctl">2º celular: só controle</option></select></label>
     </div>
   </div>
+  <div class="card" id="pcList" hidden>
+    <h3 style="margin:.2em 0">Meus PCs</h3>
+    <div id="pcs"></div>
+    <label class="f" style="margin-top:8px;flex-direction:row;gap:8px;align-items:center"><input type="checkbox" id="autoJoin"> Entrar sozinho no último PC ao abrir</label>
+  </div>
   <p class="mut" style="font-size:12px">Precisa de HTTPS (o GitHub Pages já é), Wi‑Fi ou 4G nos dois aparelhos e permissão para sensores/câmera.</p>
 </main>
 
@@ -132,6 +143,10 @@ body.role-ctl #bVR{display:none}
       <label class="f">Mão do controle
         <select id="hand"><option value="R">Direita</option><option value="L">Esquerda</option></select></label>
       <span class="chip" id="padChip"><i></i><span>Sem controle de videogame</span></span>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <label class="f">SteamVR: campo de visão da imagem (°)
+        <input type="range" id="steamFov" min="60" max="140" step="1" style="width:160px"> <span id="steamFovV"></span></label>
     </div>
     <div class="row" style="margin-top:10px">
       <label class="f">Pegada do giroscópio
@@ -207,6 +222,9 @@ body.role-ctl #bVR{display:none}
       <div class="card">
         <p class="mut" style="margin:0">Código do celular</p>
         <div class="big-code" id="code">…</div>
+        <label class="f" style="margin:6px 0">Nome deste PC <input id="pcName" maxlength="24" placeholder="Meu PC" style="width:200px"></label>
+        <div id="pend" class="card" hidden><p style="margin:0 0 8px"><b id="pendTxt"></b></p><div class="row"><button class="btn pri" id="pendOk">Permitir</button><button class="btn" id="pendNo">Negar</button></div></div>
+        <button class="btn" id="bForget" style="font-size:12px;margin-bottom:6px">Esquecer celulares autorizados</button>
         <div id="qr" style="margin:8px 0"></div>
         <p class="mut" style="font-size:12px;word-break:break-all" id="link"></p>
         <p class="mut" style="font-size:12px;margin:10px 0 2px"><b>2º celular (só controle):</b> leia este QR ou use o mesmo código escolhendo “2º celular”.</p>
@@ -234,6 +252,8 @@ body.role-ctl #bVR{display:none}
         <p class="mut" style="font-size:12px">Rode <code>python bridge.py</code> no PC para virar gamepad virtual ou mouse/teclado.</p>
         <div id="nativeBox" hidden style="margin-top:10px;border-top:1px solid var(--line);padding-top:10px">
           <div class="row"><button class="btn" id="bNat">Ligar StormVR (UDP)</button><span class="chip" id="cNat"><i></i><span>StormVR</span></span></div>
+          <div class="row" style="margin-top:8px"><button class="btn pri" id="bSteam">Modo SteamVR</button><span class="chip" id="cSteam"><i></i><span>SteamVR</span></span></div>
+          <p class="mut" style="font-size:12px;margin:6px 0 0">Modo SteamVR = cabeça do celular (porta 5556) + controles (5555/5558) para o driver StormVR, e a imagem do monitor do headset em tela cheia no celular. Ao ligar, escolha o monitor do headset na lista.</p>
           <p class="mut" style="font-size:12px;margin:6px 0 0">Embutido neste app: manda o controle do celular para o <code>stormvr_gamepad.exe</code> ou o driver SteamVR (portas 5555/5558), sem Python.</p>
         </div>
       </div>
@@ -249,7 +269,7 @@ body.role-ctl #bVR{display:none}
 <video id="rv" class="hid" playsinline muted autoplay></video>
 <video id="lv" class="hid" playsinline></video>
 <video id="pcam" class="hid" playsinline muted autoplay></video>
-<div id="vr" hidden><canvas id="vrc"></canvas></div>
+<div id="vr" hidden><canvas id="vrc"></canvas><div id="vrRot"><i>📱</i>Deite o celular<br><small style="font-weight:400">coloque na horizontal para o modo VR</small></div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script type="module">
@@ -345,10 +365,36 @@ let joy = [0, 0], mask = 0, tick = null, pingT = null, rtt = 0, wake = null;
 /* bits idênticos ao protocol.h do StormVR (KBT_BTN_*) */
 const BIT = { grip: 1, trig: 2, A: 4, B: 8, X: 16, Y: 32, start: 64, L3: 128, R2: 256 };
 let hand = LS.get('hand', 'R');
-let role = 'main', rctl = null, gripMode = 'visor', gyr = null, oriSeen = 0;   // rctl: estado do 2º celular (controle) repassado pelo PC ao celular do VR
+let role = 'main', rctl = null, gripMode = 'visor', gyr = null, oriSeen = 0;
+let steamMode = false, steamFov = LS.get('steamFov', 100), centerN = 0, phoneActive = false, retryT = 0, curCode = '';
+const rndId = n => Array.from({ length: n }, () => 'abcdefghjkmnpqrstuvwxyz23456789'[Math.random() * 31 | 0]).join('');
+const DEV = LS.get('dev', '') || (() => { const v = rndId(16); LS.set('dev', v); return v; })();
+const DEVNAME = LS.get('devName', '') || (/iPhone|iPad/.test(navigator.userAgent) ? 'iPhone' : /Android/.test(navigator.userAgent) ? 'Android' : 'Celular');
+/* lista de PCs já usados */
+const getPcs = () => LS.get('pcs', []);
+function savePc(code, name){
+  const l = getPcs().filter(x => x.code !== code); l.unshift({ code, name: name || 'PC ' + code, t: Date.now() }); LS.set('pcs', l.slice(0, 8));
+}
+function renderPcs(){
+  const l = getPcs(); $('#pcList').hidden = !l.length; const box = $('#pcs'); box.textContent = '';
+  for(const x of l){
+    const r = document.createElement('div'); r.className = 'pcrow';
+    const b = document.createElement('b'); b.textContent = x.name; const s = document.createElement('span'); s.className = 'mut'; s.textContent = x.code;
+    const go = document.createElement('button'); go.className = 'btn pri'; go.textContent = 'Conectar'; go.onclick = () => startPhone(x.code);
+    const del = document.createElement('button'); del.className = 'btn'; del.textContent = '✕'; del.title = 'Esquecer'; del.onclick = () => { LS.set('pcs', getPcs().filter(y => y.code !== x.code)); renderPcs(); };
+    r.append(b, s, go, del); box.appendChild(r);
+  }
+  $('#autoJoin').checked = !!LS.get('autoJoin', false);
+}
+$('#autoJoin').onchange = e => LS.set('autoJoin', e.target.checked);
+function scheduleRetry(){
+  clearTimeout(retryT);
+  if(!phoneActive || !curCode) return;
+  retryT = setTimeout(() => { if(phoneActive && (!conn || !conn.open)) startPhone(curCode, true); }, 3500);
+}   // rctl: estado do 2º celular (controle) repassado pelo PC ao celular do VR
 
-function startPhone(code){
-  LS.set('lastCode', code);
+function startPhone(code, isRetry){
+  LS.set('lastCode', code); curCode = code; phoneActive = true; clearTimeout(retryT);
   if(params.get('r')) $('#roleSel').value = params.get('r') === 'ctl' ? 'ctl' : 'main';
   role = $('#roleSel').value === 'ctl' ? 'ctl' : 'main';
   document.body.classList.toggle('role-ctl', role === 'ctl');
@@ -365,26 +411,36 @@ function startPhone(code){
     call.on('close', () => { rv.srcObject = null; });
   });
   peer.on('open', () => {
-    conn = peer.connect('dqlite-' + code, { serialization: 'json', reliable: false, metadata: { role } });
-    conn.on('open', () => { setChip('#pChip', 'ok', 'Conectado'); startLoops(); if(role === 'ctl' && !motionOn && typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission !== 'function') enableMotion(); });
+    conn = peer.connect('dqlite-' + code, { serialization: 'json', reliable: false, metadata: { role, dev: DEV, devName: DEVNAME } });
+    conn.on('open', () => { clearTimeout(retryT); setChip('#pChip', 'ok', 'Conectado'); startLoops(); if(role === 'ctl' && !motionOn && typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission !== 'function') enableMotion(); });
     conn.on('data', d => {
       if(d.t === 'pong'){ rtt = performance.now() - d.ts; setChip('#pChip', 'ok', 'Conectado · ' + Math.round(rtt/2) + ' ms'); }
+      else if(d.t === 'hello'){ savePc(code, d.name); }
+      else if(d.t === 'wait') setChip('#pChip', 'warn', 'Aguardando o PC permitir este celular…');
+      else if(d.t === 'denied'){ phoneActive = false; setChip('#pChip', 'bad', 'O PC negou este celular'); }
+      else if(d.t === 'mode') setSteam(d.m === 'steam');
       else if(d.t === 'rumble' && navigator.vibrate) navigator.vibrate(d.ms || 20);
       else if(d.t === 'yt'){ ytS = Object.assign(ytS, d); if(d.err){ toast('Este vídeo não pode ser incorporado (erro ' + d.err + ')'); ytS.err = 0; } }
       else if(d.t === 'src'){ pcSrc = d.kind || ''; UI.dirty = true; }
       else if(d.t === 'rc') rctl = { b: d.b | 0, j: d.j || [0, 0], q: d.q, mo: d.mo | 0, t: performance.now() };
       else if(d.t === 'h') remote = { l: d.l, r: d.r, hl: d.hl, hr: d.hr, pl: d.pl, pr: d.pr, t: performance.now() };
     });
-    conn.on('close', () => { setChip('#pChip', 'bad', 'PC desconectou'); stopLoops(); if(vrOn) exitVR(); });
+    conn.on('close', () => { setChip('#pChip', 'bad', 'PC desconectou · tentando de novo…'); stopLoops(); if(vrOn) exitVR(); scheduleRetry(); });
     conn.on('error', () => setChip('#pChip', 'bad', 'Erro na conexão'));
-    setTimeout(() => { if(conn && !conn.open) setChip('#pChip', 'bad', 'Sem resposta do PC. Código certo?'); }, 12000);
+    setTimeout(() => { if(conn && !conn.open && phoneActive){ setChip('#pChip', 'bad', 'Sem resposta do PC · tentando de novo…'); scheduleRetry(); } }, 12000);
   });
-  peer.on('error', e => setChip('#pChip', 'bad', e.type === 'peer-unavailable' ? 'Código não encontrado' : 'Erro: ' + e.type));
+  peer.on('error', e => { setChip('#pChip', 'bad', e.type === 'peer-unavailable' ? 'PC não encontrado (aberto?) · tentando de novo…' : 'Erro: ' + e.type); scheduleRetry(); });
 }
 
+function setSteam(on){
+  if(steamMode === on) return;
+  steamMode = on;
+  if(conn && conn.open){ stopLoops(); startLoops(); }
+  if(vrOn){ UI.app = on ? 'steam' : 'home'; UI.dirty = true; if(on) stopMirror(); else startMirror(); }
+}
 function startLoops(){
   stopLoops();
-  const hz = QUALITY[pQual].sendHz;
+  const hz = steamMode ? 90 : QUALITY[pQual].sendHz;
   tick = setInterval(sendPacket, 1000 / hz);
   pingT = setInterval(() => conn && conn.open && conn.send({ t: 'ping', ts: performance.now() }), 2000);
   stT = setInterval(sendStatus, 1000);
@@ -401,7 +457,7 @@ function sendPacket(){
   const q = qSm.map(v => Math.round(v * 10000) / 10000);
   const r2 = v => Math.round(v * 100) / 100;
   const jx = Math.abs(pad.j[0]) > Math.abs(joy[0]) ? pad.j[0] : joy[0], jy = Math.abs(pad.j[1]) > Math.abs(joy[1]) ? pad.j[1] : joy[1];
-  conn.send({ t: 's', n: seq++, q, j: [r2(jx), r2(jy)], b: mask | pad.b, tr: Math.max(mask & BIT.trig ? 1 : 0, pad.rt), hd: hand, pd: +pad.on, mo: +motionOn, gy: motionOn && gyr && performance.now() - gyr.t < 500 ? gyr.v : null, m: vrOn ? 1 : 0, ts: Date.now() });
+  conn.send({ t: 's', n: seq++, q, j: [r2(jx), r2(jy)], b: mask | pad.b, tr: Math.max(mask & BIT.trig ? 1 : 0, pad.rt), hd: hand, pd: +pad.on, mo: +motionOn, rcn: centerN, gy: motionOn && gyr && performance.now() - gyr.t < 500 ? gyr.v : null, m: vrOn ? 1 : 0, ts: Date.now() });
 }
 
 async function enableMotion(){
@@ -435,13 +491,15 @@ function onMot(e){   // velocidade angular real do giroscópio (graus/s): x = be
   const r = e.rotationRate; if(!r || r.alpha == null) return;
   gyr = { v: [Math.round(r.beta * 10) / 10, Math.round(r.gamma * 10) / 10, Math.round(r.alpha * 10) / 10], t: performance.now() };
 }
+$('#steamFov').value = steamFov; $('#steamFovV').textContent = steamFov + '°';
+$('#steamFov').oninput = e => { steamFov = +e.target.value; LS.set('steamFov', steamFov); $('#steamFovV').textContent = steamFov + '°'; };
 $('#gripSel').onchange = e => { gripMode = e.target.value; LS.set('grip_' + role, gripMode); center(); };
-function center(){ yawOff = headingYaw(qRaw); qSm = [0, 0, 0, 1]; }
+function center(){ yawOff = headingYaw(qRaw); qSm = [0, 0, 0, 1]; centerN++; }
 
 $('#bMotion').onclick = () => motionOn ? disableMotion() : enableMotion();
 $('#bCenter').onclick = center;
 $('#bPause').onclick = () => { paused = !paused; $('#bPause').textContent = paused ? 'Retomar' : 'Pausar'; $('#bPause').classList.toggle('on', paused); };
-$('#bExit').onclick = () => { if(vrOn) exitVR(); disableMotion(); stopLoops(); cleanup(); history.replaceState(null, '', location.pathname); show('home'); };
+$('#bExit').onclick = () => { phoneActive = false; clearTimeout(retryT); if(vrOn) exitVR(); disableMotion(); stopLoops(); cleanup(); history.replaceState(null, '', location.pathname); show('home'); };
 $('#sens').value = sens; $('#sensTxt').textContent = sens.toFixed(1) + 'x';
 $('#sens').oninput = e => { sens = +e.target.value; $('#sensTxt').textContent = sens.toFixed(1) + 'x'; LS.set('sens', sens); };
 
@@ -545,12 +603,17 @@ function startPC(){
   show('pc'); cleanup();
   setChip('#cNet', 'warn', 'Rede…'); setChip('#cPhone', '', 'Celular'); setChip('#cCam', '', 'Webcam'); setChip('#cBr', '', 'Bridge');
   if(typeof Peer === 'undefined'){ setChip('#cNet', 'bad', 'PeerJS indisponível'); return; }
-  let code = genCode();
+  let code = LS.get('pcCode', '') || genCode(), tries = 0, persist = true;
+  $('#pcName').value = LS.get('pcName', '') || '';
   const open = () => {
     peer = new Peer('dqlite-' + code, PO());
-    peer.on('open', () => { setChip('#cNet', 'ok', 'Rede ok'); renderInvite(code); });
+    peer.on('open', () => { setChip('#cNet', 'ok', 'Rede ok'); if(persist) LS.set('pcCode', code); renderInvite(code); });
     peer.on('error', e => {
-      if(e.type === 'unavailable-id'){ code = genCode(); try{ peer.destroy(); }catch{} open(); }
+      if(e.type === 'unavailable-id'){
+        try{ peer.destroy(); }catch{}
+        if(persist && ++tries <= 3){ setChip('#cNet', 'warn', 'Reservando seu código…'); setTimeout(open, 2000); }   // a sessão anterior ainda pode estar fechando
+        else { persist = false; code = genCode(); open(); }
+      }
       else setChip('#cNet', 'bad', 'Erro: ' + e.type);
     });
     peer.on('call', call => {
@@ -559,20 +622,9 @@ function startPC(){
       call.on('close', () => { $('#mv').srcObject = null; });
     });
     peer.on('connection', c => {
-      const isCtl = !!(c.metadata && c.metadata.role === 'ctl');
-      if(isCtl){
-        if(ctlConn) try{ ctlConn.close(); }catch{}
-        ctlConn = c;
-        c.on('open', () => setChip('#cPhone', 'ok', '2º celular (controle) conectado'));
-        c.on('data', d => onPhoneData(d, c, true));
-        c.on('close', () => { if(ctlConn === c){ ctlConn = null; pctl.last = -1e9; pctl.b = 0; } });
-        return;
-      }
-      if(conn) try{ conn.close(); }catch{}
-      conn = c;
-      c.on('open', () => { setChip('#cPhone', 'ok', 'Celular conectado'); callPhone(); });
-      c.on('data', d => onPhoneData(d, c, false));
-      c.on('close', () => { if(conn !== c) return; setChip('#cPhone', 'warn', 'Celular saiu'); phSt = null; showPhoneState(); });
+      const m = c.metadata || {};
+      if(isAllowed(m.dev) || (window.__dqPeer && !window.__dqAsk)){ wire(c); return; }
+      askAllow(c, m);
     });
   };
   open();
@@ -600,10 +652,52 @@ function renderInvite(code){
   document.head.appendChild(s);
 }
 
+/* ---- permissão de celulares (reconectar sem código com segurança) ---- */
+const pcName = () => ($('#pcName').value.trim() || LS.get('pcName', '') || 'Meu PC');
+const isAllowed = dev => !!dev && !!(LS.get('allow', {})[dev]);
+let pendingQ = [];
+function showPend(){
+  const p = pendingQ[0]; $('#pend').hidden = !p;
+  if(p) $('#pendTxt').textContent = '“' + (p.m.devName || 'Celular') + '” quer conectar' + (p.m.role === 'ctl' ? ' como controle' : '') + '. Permitir?';
+}
+function askAllow(c, m){
+  pendingQ.push({ c, m }); showPend();
+  const drop = () => { pendingQ = pendingQ.filter(x => x.c !== c); showPend(); };
+  c.on('open', () => { try{ c.send({ t: 'wait' }); }catch{} });
+  c.on('close', drop);
+}
+function pendDecide(ok){
+  const p = pendingQ.shift(); showPend(); if(!p) return;
+  if(ok){ const a = LS.get('allow', {}); a[p.m.dev || ('x' + Date.now())] = p.m.devName || 'Celular'; LS.set('allow', a); wire(p.c); }
+  else { try{ p.c.send({ t: 'denied' }); }catch{} setTimeout(() => { try{ p.c.close(); }catch{} }, 300); }
+}
+$('#pendOk').onclick = () => pendDecide(true); $('#pendNo').onclick = () => pendDecide(false);
+$('#bForget').onclick = () => { LS.set('allow', {}); toast('Celulares autorizados esquecidos'); };
+$('#pcName').onchange = () => LS.set('pcName', $('#pcName').value.trim());
+function wire(c){
+  const isCtl = !!(c.metadata && c.metadata.role === 'ctl');
+  const hello = () => { try{ c.send({ t: 'hello', name: pcName() }); }catch{} };
+  if(isCtl){
+    if(ctlConn && ctlConn !== c) try{ ctlConn.close(); }catch{}
+    ctlConn = c;
+    const op = () => { hello(); setChip('#cPhone', 'ok', '2º celular (controle) conectado'); };
+    c.open ? op() : c.on('open', op);
+    c.on('data', d => onPhoneData(d, c, true));
+    c.on('close', () => { if(ctlConn === c){ ctlConn = null; pctl.last = -1e9; pctl.b = 0; } });
+    return;
+  }
+  if(conn && conn !== c) try{ conn.close(); }catch{}
+  conn = c;
+  const op = () => { hello(); setChip('#cPhone', 'ok', 'Celular conectado'); callPhone(); };
+  c.open ? op() : c.on('open', op);
+  c.on('data', d => onPhoneData(d, c, false));
+  c.on('close', () => { if(conn !== c) return; setChip('#cPhone', 'warn', 'Celular saiu'); phSt = null; showPhoneState(); });
+}
 function onPhoneData(d, c, isCtl){
   if(d.t === 's'){
     const P = isCtl ? pctl : phone;
     P.q = d.q; P.j = d.j; P.b = d.b | 0; P.tr = d.tr; P.hd = d.hd || 'R'; P.pd = d.pd | 0; P.mo = d.mo | 0; P.gy = d.gy || null; P.m = isCtl ? 0 : d.m | 0; P.last = performance.now(); pkts++;
+    if(!isCtl && steamOn && P.m === 1) sendHead(d);
   }
   else if(d.t === 'ping'){ try{ c.send({ t: 'pong', ts: d.ts }); }catch{} }
   else if(isCtl) return;   // o 2º celular só manda controle
@@ -795,7 +889,7 @@ async function shareStart(kind){
   const wasKind = shareStream ? shareKind : '';
   shareStop();
   if(wasKind === kind){ return; }                         // segundo clique = parar
-  const o = SHARE[pcQual];
+  const o = steamOn ? SHARE.alta : SHARE[pcQual];
   try{
     let crop = null;
     if(kind === 'cine' && window.CropTarget){ try{ crop = await CropTarget.fromElement($('#ytWrap')); }catch{} }
@@ -823,7 +917,7 @@ function shareStop(){
 }
 function callPhone(){
   if(!conn || !conn.open) return;
-  try{ conn.send({ t: 'src', kind: shareStream ? shareKind : '' }); }catch{}
+  try{ conn.send({ t: 'src', kind: shareStream ? shareKind : '' }); conn.send({ t: 'mode', m: steamOn ? 'steam' : '' }); }catch{}
   if(!shareStream || !peer) return;
   try{ shareCall && shareCall.close(); }catch{}
   shareCall = peer.call(conn.peer, shareStream);
@@ -832,7 +926,7 @@ function callPhone(){
       shareCall.peerConnection.getSenders().forEach(s => {
         if(s.track && s.track.kind === 'video'){
           const pr = s.getParameters(); if(!pr.encodings || !pr.encodings.length) pr.encodings = [{}];
-          pr.encodings[0].maxBitrate = SHARE[pcQual].bps; s.setParameters(pr).catch(() => {});
+          pr.encodings[0].maxBitrate = (steamOn ? SHARE.alta : SHARE[pcQual]).bps; s.setParameters(pr).catch(() => {});
         }
       });
     }catch{}
@@ -1161,6 +1255,7 @@ function uiTick(now){
 }
 const hitAt = (lx, ly) => { for(let i = UI.hits.length - 1; i >= 0; i--){ const h = UI.hits[i]; if(lx >= h.x && lx <= h.x + h.w && ly >= h.y && ly <= h.y + h.h) return i; } return -1; };
 function uiClick(lx, ly){
+  if(UI.app === 'steam') return false;
   if(lx < 0 || lx > 1280 || ly < 0 || ly > 720) return false;
   UI.tb = performance.now() + 3500;
   const i = hitAt(lx, ly); UI.dirty = true;
@@ -1234,6 +1329,7 @@ function headRay(q){   // quaternion (x,y,z,w) -> yaw/pitch em radianos; yaw>0 =
   return [Math.atan2(-fx, -fz), Math.asin(clamp(fy, -1, 1))];
 }
 function padNav(now, dt){
+  if(UI.app === 'steam'){ PTR.pad = null; return; }   // no modo SteamVR o controle é só do jogo
   // fonte: controle de videogame (se houver) ou o 2º celular (rctl)
   let S2 = null, ray = null;
   if(pad.on){ pollPad(); S2 = pad; }
@@ -1372,8 +1468,8 @@ function uploadTextures(now){
   const up = (tex, src) => { try{ gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); return true; }catch{ return false; } };
   if(UI.up){ up(G.ui, UI.cv); UI.up = false; }
   const vf = pQual === 'leve' ? 30 : pQual === 'media' ? 45 : 60;
-  if(UI.app === 'play' && now - G.lastVid >= 1000 / vf){
-    const el = UI.src === 'local' ? lv : rv;
+  if((UI.app === 'play' || UI.app === 'steam') && now - G.lastVid >= 1000 / (UI.app === 'steam' ? 60 : vf)){
+    const el = UI.app === 'steam' ? rv : (UI.src === 'local' ? lv : rv);
     if(el.readyState >= 2 && el.videoWidth){ G.lastVid = now; up(G.vid, el); }
   }
   if(pass && pcStream && pcam.readyState >= 2 && pcam.videoWidth && now - G.lastCam >= 33){ G.lastCam = now; G.camOk = up(G.cam, pcam); }
@@ -1381,6 +1477,14 @@ function uploadTextures(now){
 function sceneDraw(e, R, W, H){
   const eye = (e ? 1 : -1) * .032;
   gl.uniformMatrix4fv(G.u.P, false, persp(Math.PI / 2, W / H, .05, 60));
+  if(UI.app === 'steam'){   // imagem do SteamVR presa à cabeça: mesma imagem nos dois olhos, tamanho = campo de visão escolhido
+    gl.uniformMatrix4fv(G.u.V, false, IDM); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(G.u.T, 0);
+    if(rv.videoWidth){
+      const wv = 2 * Math.tan(steamFov * Math.PI / 360), hv = wv * rv.videoHeight / rv.videoWidth;
+      Q(0, modelM(0, 0, -1, wv, hv), G.vid);
+    }
+    return;
+  }
   gl.uniformMatrix4fv(G.u.V, false, viewM(R, eye));
   gl.activeTexture(gl.TEXTURE0); gl.uniform1i(G.u.T, 0);
   if(pass && G.camOk) Q(0, IDM, G.cam, null, true);
@@ -1439,14 +1543,15 @@ document.addEventListener('fullscreenchange', () => { if(vrOn && fsOn && !docume
 async function enterVR(){
   if(vrOn) return;
   if(!motionOn){ await enableMotion(); if(!motionOn) return; }
+  try{ window.VrUpAndroid && window.VrUpAndroid.landscape(true); }catch{}   // app Android: trava na horizontal pelo sistema
   vrOn = true; vrEl.hidden = false;
   try{ if(!glInit()) throw new Error('WebGL indisponível'); }
   catch(e){ $('#pInfo').textContent = 'Não consegui iniciar o VR: ' + e.message; vrOn = false; vrEl.hidden = true; return; }
   rv.muted = false; rv.play().catch(() => {});
   try{ await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }); fsOn = !!document.fullscreenElement; }catch{ fsOn = false; }
   try{ await screen.orientation?.lock?.('landscape'); }catch{}
-  sizeCanvas(); UI.app = 'home'; UI.hover = -1; UI.dirty = true; qHead = [0, 0, 0, 1];
-  syncPhoneCam(); startMirror(); center();
+  sizeCanvas(); UI.app = steamMode ? 'steam' : 'home'; UI.hover = -1; UI.dirty = true; qHead = [0, 0, 0, 1];
+  syncPhoneCam(); if(!steamMode) startMirror(); center();
   vrFrame.t = 0; vrRaf = requestAnimationFrame(vrFrame);
 }
 function exitVR(){
@@ -1455,6 +1560,7 @@ function exitVR(){
   stopMirror(); phoneCamStop(); stopAll(); vrEl.hidden = true; fsOn = false;
   try{ if(document.fullscreenElement) document.exitFullscreen(); }catch{}
   try{ screen.orientation?.unlock?.(); }catch{}
+  try{ window.VrUpAndroid && window.VrUpAndroid.landscape(false); }catch{}
   sendStatus();
 }
 Object.assign(window.__dq, { UI, G2, HW, S, uiClick, PTR, pad, padCur, pollPad, pctl, phone, setHand: v => setHandSrc(v), enterVR, exitVR });
@@ -1501,14 +1607,45 @@ if(window.vrupNative){
     $('#bNat').textContent = 'Desligar StormVR'; setChip('#cNat', 'ok', 'Enviando UDP');
   };
 }
-window.__dq && Object.assign(window.__dq, { stormPacket });
+/* pacote de cabeça do StormVR: KbtHeadPacket (60 bytes, porta 5556). Eixos do SteamVR = os mesmos da página (x direita, y cima, -z frente). */
+let steamOn = false, headSeq = 0, headDev = (Math.random() * 0xFFFFFFFF) >>> 0, headSess = (Math.random() * 0xFFFFFFFF) >>> 0, headT0 = 0;
+function headPacket(q, rcn, seq, tUs){
+  const b = new ArrayBuffer(60), v = new DataView(b);
+  v.setUint32(0, 0x31485453, true); v.setUint32(4, headDev, true); v.setUint32(8, headSess, true); v.setUint32(12, seq >>> 0, true);
+  v.setBigUint64(16, BigInt(Math.max(0, Math.round(tUs))), true); v.setUint16(24, 0, true); v.setUint8(26, 0); v.setUint8(27, 0);
+  const [x, y, z, w] = q; [w, x, y, z].forEach((f, i) => v.setFloat32(28 + i * 4, f, true));
+  v.setUint32(44, rcn >>> 0, true);   // pos[3] = 0 (3DoF)
+  return new Uint8Array(b);
+}
+function sendHead(d){
+  if(!window.vrupNative || !d.q) return;
+  window.vrupNative.udp(headPacket(d.q, d.rcn | 0, ++headSeq, (performance.now() - headT0) * 1000), 5556);
+}
+async function steamToggle(){
+  if(!steamOn){
+    steamOn = true; headT0 = performance.now(); headSess = (Math.random() * 0xFFFFFFFF) >>> 0; headSeq = 0;
+    if(!natT) $('#bNat').click();
+    $('#bSteam').textContent = 'Desligar modo SteamVR'; setChip('#cSteam', 'ok', 'SteamVR ligado');
+    try{ conn && conn.open && conn.send({ t: 'mode', m: 'steam' }); }catch{}
+    if(shareStream && shareKind !== 'screen') shareStop();
+    if(!shareStream) shareStart('screen');
+  }else{
+    steamOn = false; $('#bSteam').textContent = 'Modo SteamVR'; setChip('#cSteam', '', 'SteamVR');
+    try{ conn && conn.open && conn.send({ t: 'mode', m: '' }); }catch{}
+    shareStop(); if(natT) $('#bNat').click();
+  }
+}
+$('#bSteam').onclick = steamToggle;
+window.__dq && Object.assign(window.__dq, { stormPacket, headPacket });
 /* instalar como app (PWA): só em http(s) normal, não dentro do app Windows/Android */
 if('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && location.hostname !== 'localhost' && !window.vrupNative && !window.Capacitor){
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 
 /* ---- início ---- */
+renderPcs();
 if(params.get('c')) startPhone(params.get('c').toUpperCase());
+else if(LS.get('autoJoin', false) && getPcs().length) startPhone(getPcs()[0].code);
 else show('home');
 
 </script>
