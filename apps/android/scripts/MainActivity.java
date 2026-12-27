@@ -1,17 +1,39 @@
 package com.vrup.app;
 
+import android.content.pm.ActivityInfo;
 import android.os.Bundle;
 import android.view.View;
 import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
 import com.getcapacitor.BridgeActivity;
 
-/** Tela cheia imersiva e tela sempre ligada (o celular fica no VR Box). */
+/** Tela cheia imersiva, tela sempre ligada e trava na horizontal quando a página pede (modo VR). */
 public class MainActivity extends BridgeActivity {
+
+    /** Exposto à página como window.VrUpAndroid. */
+    public class VrBridge {
+        @JavascriptInterface
+        public void landscape(final boolean on) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    setRequestedOrientation(on
+                        ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                        : ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+                }
+            });
+        }
+    }
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         hideBars();
+        try {
+            getBridge().getWebView().addJavascriptInterface(new VrBridge(), "VrUpAndroid");
+        } catch (Exception ignored) {
+        }
     }
 
     @Override
