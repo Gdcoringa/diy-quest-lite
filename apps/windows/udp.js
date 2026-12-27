@@ -1,8 +1,10 @@
-// Validação do que a página pode mandar por UDP: só pacote KbtPacketQ (46 bytes, magic "KBQ1") para as portas do StormVR em 127.0.0.1.
-const PORTS = new Set([5555, 5558]);
+// Validação do que a página pode mandar por UDP, sempre para 127.0.0.1 (driver StormVR):
+//  - 5555 / 5558: controle, KbtPacketQ, 46 bytes, magic "KBQ1"
+//  - 5556: cabeça, KbtHeadPacket, 60 bytes, magic "STH1"
+const RULES = { 5555: { len: 46, magic: [0x4B, 0x42, 0x51, 0x31] }, 5558: { len: 46, magic: [0x4B, 0x42, 0x51, 0x31] }, 5556: { len: 60, magic: [0x53, 0x54, 0x48, 0x31] } };
 function validUdp(bytes, port){
-  if(!PORTS.has(port)) return false;
-  if(!(bytes instanceof Uint8Array) || bytes.length !== 46) return false;
-  return bytes[0] === 0x4B && bytes[1] === 0x42 && bytes[2] === 0x51 && bytes[3] === 0x31;   // "KBQ1"
+  const r = RULES[port];
+  if(!r || !(bytes instanceof Uint8Array) || bytes.length !== r.len) return false;
+  return r.magic.every((m, i) => bytes[i] === m);
 }
-module.exports = { validUdp, PORTS };
+module.exports = { validUdp, PORTS: new Set(Object.keys(RULES).map(Number)) };
