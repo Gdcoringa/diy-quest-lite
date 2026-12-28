@@ -1,4 +1,4 @@
-# VrUp 3.5 (modo leve)
+# VrUp 3.6 (modo leve)
 
 > Apps: veja `apps/README.md` (Windows .exe e Android .apk compilados pelo GitHub Actions) ou instale como app pelo navegador.
 
@@ -70,3 +70,12 @@ No VR, a cabeça vira a mira (analógico direito ou mouse), a pinça vira gatilh
 - Rastrear mãos com a câmera do celular pesa no aparelho; prefira Leve.
 - A profundidade das mãos vem de uma câmera só, então é aproximada.
 - A posição de cabeça é só rotação (3DoF).
+
+## Novidades 3.6 (Modo SteamVR)
+- **Sem "vai e volta"**: o PC descarta pacotes de cabeça fora de ordem (contador do celular) e usa o relógio do celular em µs (o driver interpola pelo ritmo real). No app Android a rotação vem do sensor nativo (`TYPE_GAME_ROTATION_VECTOR`, rápido), sem suavização extra no modo Steam, 100 Hz.
+- **Atraso do Wi‑Fi**: o celular guarda as últimas poses e gira a imagem do SteamVR para onde a cabeça estava (reprojeção). Ajuste "SteamVR: compensar atraso" (padrão 90 ms; 0 desliga). Vídeo com `jitterBufferTarget=0`, 60 fps, prioridade em fluidez.
+- **Liga sozinho**: ao ativar "Modo SteamVR" no app do Windows, o SteamVR abre (`steam://run/250820`) e o celular entra no VR sozinho mostrando a tela do SteamVR.
+- **Mãos no SteamVR**: a webcam manda `KbtHandPacket` (UDP 5557, 92 B, magic KBH1). "Alcance das mãos" ajusta a escala.
+- **Mãos fantasma** (estilo Quest): só o contorno, esquerda vermelha, direita azul, roxo onde se encontram — no VR e na prévia da webcam.
+- **Lentes**: Separação, Zoom, Altura e Correção + "Grade de teste" + preset **VR Shinecon / VR Box** (ponto de partida; ajuste fino com a grade).
+
