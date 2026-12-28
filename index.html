@@ -149,6 +149,10 @@ body.role-ctl #bVR{display:none}
         <input type="range" id="steamFov" min="60" max="140" step="1" style="width:160px"> <span id="steamFovV"></span></label>
     </div>
     <div class="row" style="margin-top:10px">
+      <label class="f">SteamVR: compensar atraso do Wi-Fi (reprojeção)
+        <input type="range" id="steamLat" min="0" max="250" step="10" style="width:160px"> <span id="steamLatV"></span></label>
+    </div>
+    <div class="row" style="margin-top:10px">
       <label class="f">Pegada do giroscópio
         <select id="gripSel"><option value="wand">Varinha (tela p/ cima, topo aponta)</option><option value="visor">Visor (em pé, costas apontam)</option></select></label>
       <span class="chip" id="motChip"><i></i><span>Giroscópio desligado</span></span>
@@ -160,6 +164,19 @@ body.role-ctl #bVR{display:none}
       <button class="btn pri big" id="bVR">Entrar no Modo VR</button>
       <label class="f" style="flex:1;min-width:150px">Correção de lente <b id="lensTxt" style="color:var(--txt)">50%</b>
         <input type="range" id="lens" min="0" max="1" step="0.05" value="0.5"></label>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <label class="f">Separação das lentes <b id="lensDTxt" style="color:var(--txt)"></b>
+        <input type="range" id="lensD" min="0.15" max="0.32" step="0.005" style="width:150px"></label>
+      <label class="f">Zoom <b id="lensZTxt" style="color:var(--txt)"></b>
+        <input type="range" id="lensZ" min="0.7" max="1.4" step="0.01" style="width:120px"></label>
+      <label class="f">Altura <b id="lensYTxt" style="color:var(--txt)"></b>
+        <input type="range" id="lensY" min="-0.1" max="0.1" step="0.005" style="width:120px"></label>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button class="btn" id="bPreset">Óculos VR Shinecon / VR Box</button>
+      <button class="btn" id="bGrid">Grade de teste</button>
+      <span class="mut" style="font-size:12px">Entre no VR com a grade ligada e ajuste até as cruzes dos dois olhos virarem uma só e os círculos ficarem redondos.</span>
     </div>
     <div class="row" style="margin-top:10px">
       <label class="f">Mãos
@@ -208,6 +225,8 @@ body.role-ctl #bVR{display:none}
           <span class="seg" id="qSegPC"><button data-q="leve">Leve</button><button data-q="media">Média</button><button data-q="alta">Alta</button></span></label>
         <label class="f">Celular controla
           <select id="side"><option value="right">Mão direita</option><option value="left">Mão esquerda</option></select></label>
+        <label class="f">Alcance das mãos no SteamVR <span id="hsV"></span>
+          <input type="range" id="handScale" min="0.5" max="2" step="0.1" style="width:120px"></label>
         <span class="mut" id="stats" style="font-size:12px"></span>
       </div>
       <div class="row" style="margin-top:8px">
@@ -237,7 +256,7 @@ body.role-ctl #bVR{display:none}
       </div>
       <div class="card">
         <p style="margin:0 0 6px"><b>Visão do VR (celular)</b> <span class="chip" id="cVR"><i></i><span>fora do VR</span></span></p>
-        <div id="mbox"><video id="mv" playsinline muted autoplay></video></div>
+        <div id="mbox"><video id="mv" playsinline muted autoplay></video><div id="mnote" hidden style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:10px;color:#9fb0d0;font-size:13px">Modo SteamVR: a imagem do SteamVR vai direto pro celular (espelho desligado pra não pesar)</div></div>
         <div class="row" style="margin-top:6px">
           <span class="seg" id="mSeg"><button data-m="st" class="sel">Estéreo</button><button data-m="l">Olho esquerdo</button></span>
           <span class="mut" id="phInfo" style="font-size:12px"></span>
@@ -326,10 +345,32 @@ function orientToQuat(alpha, beta, gamma, orient, wand){
     c1*c2*s3 - s1*s2*c3,
     c1*c2*c3 + s1*s2*s3
   ];
+  return finishQuat(q, orient, wand);
+}
+function finishQuat(q, orient, wand){
   if(wand) return qnorm(q);                                          // varinha: a mira é o TOPO do aparelho (tela para cima)
   q = qmul(q, [-Math.SQRT1_2, 0, 0, Math.SQRT1_2]);                  // visor: câmera olha para trás do aparelho
   const h = -orient * D2R / 2;
   return qnorm(qmul(q, [0, 0, Math.sin(h), Math.cos(h)]));           // rotação da tela
+}
+/* sensor nativo do app Android (TYPE_GAME_ROTATION_VECTOR, ENU) -> mesmo quaternion do deviceorientation. Conferido: erro < 1e-15 */
+const QM = [-Math.SQRT1_2, 0, 0, Math.SQRT1_2], QMI = [Math.SQRT1_2, 0, 0, Math.SQRT1_2];
+let nativeLast = 0;
+function pollNative(){   // atualiza qRaw com o sensor nativo; devolve o tempo da amostra (µs) ou 0
+  if(!nativeOn) return 0;
+  const np = nativePose(); if(!np) return 0;
+  const ang = (screen.orientation && screen.orientation.angle) || window.orientation || 0;
+  qRaw = finishQuat(np.q, ang, gripMode === 'wand'); nativeLast = np.t;
+  if(!oriSeen){ oriSeen = 1; setChip('#motChip', 'ok', 'Giroscópio nativo'); }
+  return np.t;
+}
+function nativePose(){
+  const A = window.VrUpAndroid; if(!A || !A.pose) return null;
+  let t; try{ t = A.pose(); }catch{ return null; }
+  if(!t) return null;
+  const p = t.split(',').map(Number); if(p.length < 5 || p.some(isNaN)) return null;
+  const q = qnorm(qmul(qmul(QM, [p[0], p[1], p[2], p[3]]), QMI));
+  return { q, t: p[4] };
 }
 function headingYaw(q){                                              // direção horizontal para onde o celular aponta
   const [x, y, z, w] = q;
@@ -361,12 +402,14 @@ function cleanup(){
 /* ===================== CELULAR ===================== */
 let pQual = LS.get('pQual', 'leve'), sens = LS.get('sens', 1);
 let motionOn = false, paused = false, qRaw = [0, 0, 0, 1], qSm = [0, 0, 0, 1], yawOff = 0, seq = 0;
+const PS = (Math.random() * 0xFFFFFFFF) >>> 0;
+let nativeOn = false, qHist = [];
 let joy = [0, 0], mask = 0, tick = null, pingT = null, rtt = 0, wake = null;
 /* bits idênticos ao protocol.h do StormVR (KBT_BTN_*) */
 const BIT = { grip: 1, trig: 2, A: 4, B: 8, X: 16, Y: 32, start: 64, L3: 128, R2: 256 };
 let hand = LS.get('hand', 'R');
 let role = 'main', rctl = null, gripMode = 'visor', gyr = null, oriSeen = 0;
-let steamMode = false, steamFov = LS.get('steamFov', 100), centerN = 0, phoneActive = false, retryT = 0, curCode = '';
+let steamLat = LS.get('steamLat', 90), steamMode = false, steamFov = LS.get('steamFov', 100), centerN = 0, phoneActive = false, retryT = 0, curCode = '';
 const rndId = n => Array.from({ length: n }, () => 'abcdefghjkmnpqrstuvwxyz23456789'[Math.random() * 31 | 0]).join('');
 const DEV = LS.get('dev', '') || (() => { const v = rndId(16); LS.set('dev', v); return v; })();
 const DEVNAME = LS.get('devName', '') || (/iPhone|iPad/.test(navigator.userAgent) ? 'iPhone' : /Android/.test(navigator.userAgent) ? 'Android' : 'Celular');
@@ -407,7 +450,10 @@ function startPhone(code, isRetry){
   peer = new Peer(PO());
   peer.on('call', call => {
     call.answer();
-    call.on('stream', s => { rv.srcObject = s; rv.play().catch(() => {}); });
+    call.on('stream', s => {
+      rv.srcObject = s; rv.play().catch(() => {});
+      try{ call.peerConnection.getReceivers().forEach(r => { if('jitterBufferTarget' in r) r.jitterBufferTarget = 0; if('playoutDelayHint' in r) r.playoutDelayHint = 0; }); }catch{}
+    });
     call.on('close', () => { rv.srcObject = null; });
   });
   peer.on('open', () => {
@@ -437,10 +483,11 @@ function setSteam(on){
   steamMode = on;
   if(conn && conn.open){ stopLoops(); startLoops(); }
   if(vrOn){ UI.app = on ? 'steam' : 'home'; UI.dirty = true; if(on) stopMirror(); else startMirror(); }
+  else if(on) enterVR().catch(() => {});   // SteamVR ligou no PC: o celular já entra no VR sozinho
 }
 function startLoops(){
   stopLoops();
-  const hz = steamMode ? 90 : QUALITY[pQual].sendHz;
+  const hz = steamMode ? 100 : QUALITY[pQual].sendHz;
   tick = setInterval(sendPacket, 1000 / hz);
   pingT = setInterval(() => conn && conn.open && conn.send({ t: 'ping', ts: performance.now() }), 2000);
   stT = setInterval(sendStatus, 1000);
@@ -450,14 +497,16 @@ function stopLoops(){ clearInterval(tick); clearInterval(pingT); clearInterval(s
 function sendPacket(){
   if(paused || !conn || !conn.open) return;
   pollPad();
+  let pt = Math.round(performance.now() * 1000);
+  const npt = pollNative(); if(npt) pt = npt;
   const base = qnorm(qmul(yawQuat(-yawOff), qRaw));
   const aim = (!motionOn && !vrOn && pad.on) ? qmul(yawQuat(pad.yaw), [Math.sin(pad.pitch / 2), 0, 0, Math.cos(pad.pitch / 2)]) : null;
   const target = vrOn ? base : (motionOn ? qpow(base, sens) : (aim || [0, 0, 0, 1]));
-  qSm = slerp(qSm, target, vrOn ? 0.85 : QUALITY[pQual].smooth);
+  qSm = slerp(qSm, target, steamMode && vrOn ? 1 : vrOn ? 0.85 : QUALITY[pQual].smooth);
   const q = qSm.map(v => Math.round(v * 10000) / 10000);
   const r2 = v => Math.round(v * 100) / 100;
   const jx = Math.abs(pad.j[0]) > Math.abs(joy[0]) ? pad.j[0] : joy[0], jy = Math.abs(pad.j[1]) > Math.abs(joy[1]) ? pad.j[1] : joy[1];
-  conn.send({ t: 's', n: seq++, q, j: [r2(jx), r2(jy)], b: mask | pad.b, tr: Math.max(mask & BIT.trig ? 1 : 0, pad.rt), hd: hand, pd: +pad.on, mo: +motionOn, rcn: centerN, gy: motionOn && gyr && performance.now() - gyr.t < 500 ? gyr.v : null, m: vrOn ? 1 : 0, ts: Date.now() });
+  conn.send({ t: 's', n: seq++, ps: PS, pt, q, j: [r2(jx), r2(jy)], b: mask | pad.b, tr: Math.max(mask & BIT.trig ? 1 : 0, pad.rt), hd: hand, pd: +pad.on, mo: +motionOn, rcn: centerN, gy: motionOn && gyr && performance.now() - gyr.t < 500 ? gyr.v : null, m: vrOn ? 1 : 0, ts: Date.now() });
 }
 
 async function enableMotion(){
@@ -468,6 +517,7 @@ async function enableMotion(){
     }
     window.addEventListener('deviceorientation', onOri, true);
     window.addEventListener('devicemotion', onMot, true);
+    try{ if(window.VrUpAndroid && VrUpAndroid.sensor){ VrUpAndroid.sensor(true); nativeOn = true; } }catch{ nativeOn = false; }
     motionOn = true; oriSeen = 0; setChip('#motChip', 'warn', 'Giroscópio: aguardando…');
     setTimeout(() => { if(motionOn && !oriSeen) setChip('#motChip', 'bad', 'Sem giroscópio neste aparelho/navegador'); }, 2000);
     $('#bMotion').classList.add('on'); $('#bMotion').textContent = 'Movimento ligado';
@@ -477,7 +527,8 @@ async function enableMotion(){
 }
 function disableMotion(){
   window.removeEventListener('deviceorientation', onOri, true);
-  window.removeEventListener('devicemotion', onMot, true); gyr = null; setChip('#motChip', '', 'Giroscópio desligado');
+  window.removeEventListener('devicemotion', onMot, true); gyr = null;
+  try{ if(nativeOn) VrUpAndroid.sensor(false); }catch{} nativeOn = false; setChip('#motChip', '', 'Giroscópio desligado');
   motionOn = false; $('#bMotion').classList.remove('on'); $('#bMotion').textContent = 'Ativar movimento';
   try{ wake && wake.release(); }catch{}
 }
@@ -492,9 +543,11 @@ function onMot(e){   // velocidade angular real do giroscópio (graus/s): x = be
   gyr = { v: [Math.round(r.beta * 10) / 10, Math.round(r.gamma * 10) / 10, Math.round(r.alpha * 10) / 10], t: performance.now() };
 }
 $('#steamFov').value = steamFov; $('#steamFovV').textContent = steamFov + '°';
+$('#steamLat').value = steamLat; $('#steamLatV').textContent = steamLat ? steamLat + ' ms' : 'desligado';
+$('#steamLat').oninput = e => { steamLat = +e.target.value; LS.set('steamLat', steamLat); $('#steamLatV').textContent = steamLat ? steamLat + ' ms' : 'desligado'; };
 $('#steamFov').oninput = e => { steamFov = +e.target.value; LS.set('steamFov', steamFov); $('#steamFovV').textContent = steamFov + '°'; };
 $('#gripSel').onchange = e => { gripMode = e.target.value; LS.set('grip_' + role, gripMode); center(); };
-function center(){ yawOff = headingYaw(qRaw); qSm = [0, 0, 0, 1]; centerN++; }
+function center(){ yawOff = headingYaw(qRaw); qSm = [0, 0, 0, 1]; centerN++; qHist = []; }
 
 $('#bMotion').onclick = () => motionOn ? disableMotion() : enableMotion();
 $('#bCenter').onclick = center;
@@ -740,6 +793,39 @@ $('#bCam').onclick = () => stream ? camOff() : camOn();
 const CONN = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
+/* ---- mãos "fantasma" estilo Quest: quase invisíveis, só o contorno colorido (esquerda vermelho, direita azul; onde se juntam fica roxo) ---- */
+const GH = { left: '#ff2d4a', right: '#2f6bff', both: '#9b4dff' };
+const mkCv = () => document.createElement('canvas');
+const GS = { a: mkCv(), b: mkCv(), o: mkCv() };
+function ghostOne(ctx, P, col, pinch){
+  const palm = Math.hypot(P[0][0] - P[9][0], P[0][1] - P[9][1]) || 10;
+  const w = Math.max(3, palm * .30), rim = Math.max(1.6, palm * .05);
+  const shape = lw => {
+    ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath(); for(const [a, b] of CONN){ ctx.moveTo(P[a][0], P[a][1]); ctx.lineTo(P[b][0], P[b][1]); } ctx.stroke();
+    ctx.beginPath(); [0, 1, 5, 9, 13, 17].forEach((k, i) => i ? ctx.lineTo(P[k][0], P[k][1]) : ctx.moveTo(P[k][0], P[k][1])); ctx.closePath(); ctx.fill(); ctx.stroke();
+  };
+  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.strokeStyle = ctx.fillStyle = col; shape(w + rim * 2);       // contorno
+  ctx.globalCompositeOperation = 'destination-out'; ctx.strokeStyle = ctx.fillStyle = '#000'; shape(w);                                 // esvazia o miolo
+  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = .09; ctx.strokeStyle = ctx.fillStyle = col; shape(w); ctx.globalAlpha = 1; // miolo quase transparente
+  if(pinch){ const m = [(P[4][0] + P[8][0]) / 2, (P[4][1] + P[8][1]) / 2]; ctx.strokeStyle = '#3ddc97'; ctx.lineWidth = rim * 1.6; ctx.beginPath(); ctx.arc(m[0], m[1], w * .55, 0, 7); ctx.stroke(); }
+}
+/* sets = { left: {P, pinch}|null, right: {...}|null }, P = 21 pontos [x,y] em pixels do ctx */
+function renderGhosts(ctx, W, H, sets){
+  for(const k of ['a', 'b', 'o']){ const c = GS[k]; if(c.width !== W || c.height !== H){ c.width = W; c.height = H; } c.getContext('2d').clearRect(0, 0, W, H); }
+  const A = GS.a.getContext('2d'), B = GS.b.getContext('2d'), O = GS.o.getContext('2d');
+  if(sets.left) ghostOne(A, sets.left.P, GH.left, sets.left.pinch);
+  if(sets.right) ghostOne(B, sets.right.P, GH.right, sets.right.pinch);
+  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+  ctx.drawImage(GS.a, 0, 0); ctx.drawImage(GS.b, 0, 0);
+  if(sets.left && sets.right){        // onde as duas se encontram: roxo
+    O.globalCompositeOperation = 'source-over'; O.drawImage(GS.a, 0, 0);
+    O.globalCompositeOperation = 'destination-in'; O.drawImage(GS.b, 0, 0);
+    O.globalCompositeOperation = 'source-in'; O.fillStyle = GH.both; O.fillRect(0, 0, W, H); O.globalCompositeOperation = 'source-over';
+    ctx.drawImage(GS.o, 0, 0);
+  }
+}
+
 let lmPromise = null;
 function loadLandmarker(){
   if(!lmPromise) lmPromise = (async () => {
@@ -821,16 +907,13 @@ let lastPinch = false;
 function draw(){
   const W = view.width, H = view.height;
   vctx.clearRect(0, 0, W, H);
+  if(hands.left || hands.right){
+    const mk = h => h ? { P: h.lm.map(p => [(1 - p.x) * W, p.y * H]), pinch: h.pinch } : null;
+    renderGhosts(vctx, W, H, { left: mk(hands.left), right: mk(hands.right) });
+  }
   for(const sd of ['left', 'right']){
     const h = hands[sd]; if(!h) continue;
-    const col = sd === 'right' ? '#ffb454' : '#4da3ff';
     const P = p => [(1 - p.x) * W, p.y * H];
-    vctx.strokeStyle = col; vctx.lineWidth = Math.max(2, W / 240); vctx.lineCap = 'round';
-    vctx.beginPath();
-    for(const [a, b] of CONN){ const A = P(h.lm[a]), B = P(h.lm[b]); vctx.moveTo(A[0], A[1]); vctx.lineTo(B[0], B[1]); }
-    vctx.stroke();
-    vctx.fillStyle = h.pinch ? '#3ddc97' : col;
-    for(const k of [4, 8]){ const p = P(h.lm[k]); vctx.beginPath(); vctx.arc(p[0], p[1], W / 90, 0, 7); vctx.fill(); }
     // gizmo de rotação do celular na mão escolhida
     const gs = fresh(pctl) ? pctl : (!phone.m && fresh(phone) ? phone : null);
     if(sd === side && gs){
@@ -926,7 +1009,9 @@ function callPhone(){
       shareCall.peerConnection.getSenders().forEach(s => {
         if(s.track && s.track.kind === 'video'){
           const pr = s.getParameters(); if(!pr.encodings || !pr.encodings.length) pr.encodings = [{}];
-          pr.encodings[0].maxBitrate = (steamOn ? SHARE.alta : SHARE[pcQual]).bps; s.setParameters(pr).catch(() => {});
+          const oo = steamOn ? SHARE.alta : SHARE[pcQual];
+          pr.encodings[0].maxBitrate = oo.bps; pr.encodings[0].maxFramerate = oo.fps; pr.degradationPreference = 'maintain-framerate';
+          s.setParameters(pr).catch(() => {});
         }
       });
     }catch{}
@@ -994,6 +1079,7 @@ const rv = $('#rv'), lv = $('#lv'), pcam = $('#pcam'), vrEl = $('#vr'), vrCv = $
 let vrOn = false, fsOn = false, vrRaf = 0, gl = null, G = null, stT = null, lastFps = 0, fpsN = 0, fpsT = 0;
 let remote = { l: null, r: null, hl: .6, hr: .6, pl: 0, pr: 0, t: 0 };
 let ytS = { st: -1, tm: 0, du: 0, ti: '', vol: 100, err: 0 }, pcSrc = '';
+let lensD = LS.get('lensD', .25), lensZ = LS.get('lensZ', 1), lensY = LS.get('lensY', 0), calib = false;
 let lens = LS.get('lens', 0.5), handSrc = LS.get('handSrc', 'pc'), pass = LS.get('pass', false), mirror = LS.get('mirror', true);
 let lib = LS.get('lib', []), qHead = [0, 0, 0, 1];
 const S = { dist: LS.get('dist', 3), k: LS.get('size', 1), y: 0.15 };
@@ -1008,6 +1094,21 @@ function sendStatus(){ try{ conn && conn.open && conn.send({ t: 'st', vr: +vrOn,
 /* ---------- tela de configuração (antes do VR) ---------- */
 $('#lens').value = lens; $('#lensTxt').textContent = Math.round(lens * 100) + '%';
 $('#lens').oninput = e => { lens = +e.target.value; $('#lensTxt').textContent = Math.round(lens * 100) + '%'; LS.set('lens', lens); };
+function lensUI(){
+  $('#lens').value = lens; $('#lensTxt').textContent = Math.round(lens * 100) + '%';
+  $('#lensD').value = lensD; $('#lensDTxt').textContent = Math.round(lensD * 1000) / 10 + '%';
+  $('#lensZ').value = lensZ; $('#lensZTxt').textContent = lensZ.toFixed(2) + '×';
+  $('#lensY').value = lensY; $('#lensYTxt').textContent = (lensY > 0 ? '+' : '') + Math.round(lensY * 1000) / 10 + '%';
+  $('#bGrid').classList.toggle('on', calib);
+}
+const lensSet = (k, v) => { if(k === 'D') lensD = clamp(+v, .15, .32); if(k === 'Z') lensZ = clamp(+v, .7, 1.4); if(k === 'Y') lensY = clamp(+v, -.1, .1); LS.set('lensD', lensD); LS.set('lensZ', lensZ); LS.set('lensY', lensY); lensUI(); };
+$('#lensD').oninput = e => lensSet('D', e.target.value); $('#lensZ').oninput = e => lensSet('Z', e.target.value); $('#lensY').oninput = e => lensSet('Y', e.target.value);
+/* ponto de partida para o óculos de caixa "VR Shinecon" (celular ~6", lentes ~62 mm): ajuste fino com a grade de teste */
+const PRESETS = { shinecon: { K: .55, D: .235, Z: 1.06, Y: 0 } };
+function lensPreset(n){ const p = PRESETS[n]; lens = p.K; LS.set('lens', lens); lensSet('D', p.D); lensSet('Z', p.Z); lensSet('Y', p.Y); toast('Preset VR Shinecon aplicado'); }
+$('#bPreset').onclick = () => lensPreset('shinecon');
+$('#bGrid').onclick = () => { calib = !calib; lensUI(); };
+lensUI();
 $('#handSrc').value = handSrc; $('#handSrc').onchange = e => setHandSrc(e.target.value);
 $('#mirrorChk').checked = mirror; $('#mirrorChk').onchange = e => { mirror = e.target.checked; LS.set('mirror', mirror); };
 $('#ytKey').value = LS.get('ytKey', ''); $('#ytKey').onchange = e => LS.set('ytKey', e.target.value.trim());
@@ -1232,13 +1333,17 @@ function dSet(){
   header('Ajustes');
   const row = (y, label, opts, cur, fn) => { T(label, 60, y + 32, 28, '#c8d4f0'); opts.forEach(([l, v], i) => B(520 + i * 220, y, 200, 64, l, () => fn(v), { bg: cur === v ? '#2d6cdf' : null, fs: 26 })); };
   const step = (y, label, val, fn) => { T(label, 60, y + 32, 28, '#c8d4f0'); B(520, y, 100, 64, '−', () => fn(-1), { fs: 34 }); T(val, 700, y + 32, 28, '#fff', 'center'); B(780, y, 100, 64, '+', () => fn(1), { fs: 34 }); };
-  row(110, 'Mãos', [['PC', 'pc'], ['Celular', 'phone'], ['Off', 'off']], handSrc, setHandSrc);
-  row(195, 'Passthrough (câmera)', [['Ligado', true], ['Desligado', false]], pass, setPass);
-  step(280, 'Distância da tela', S.dist.toFixed(2) + ' m', d => { S.dist = clamp(S.dist + d * .25, 1.5, 6); LS.set('dist', S.dist); });
-  step(365, 'Tamanho da tela', Math.round(S.k * 100) + '%', d => { S.k = clamp(+(S.k + d * .1).toFixed(2), .5, 2); LS.set('size', S.k); });
-  step(450, 'Correção de lente', Math.round(lens * 100) + '%', d => { lens = clamp(+(lens + d * .1).toFixed(2), 0, 1); LS.set('lens', lens); $('#lens').value = lens; $('#lensTxt').textContent = Math.round(lens * 100) + '%'; });
-  B(260, 570, 360, 80, 'Centralizar', () => { center(); toast('Centralizado'); }, { bg: '#2d6cdf' });
-  B(660, 570, 360, 80, 'Sair do VR', () => exitVR(), { bg: '#c4302b' });
+  row(88, 'Mãos', [['PC', 'pc'], ['Celular', 'phone'], ['Off', 'off']], handSrc, setHandSrc);
+  row(154, 'Passthrough (câmera)', [['Ligado', true], ['Desligado', false]], pass, setPass);
+  step(220, 'Distância da tela', S.dist.toFixed(2) + ' m', d => { S.dist = clamp(S.dist + d * .25, 1.5, 6); LS.set('dist', S.dist); });
+  step(286, 'Tamanho da tela', Math.round(S.k * 100) + '%', d => { S.k = clamp(+(S.k + d * .1).toFixed(2), .5, 2); LS.set('size', S.k); });
+  step(352, 'Correção de lente', Math.round(lens * 100) + '%', d => { lens = clamp(+(lens + d * .1).toFixed(2), 0, 1); LS.set('lens', lens); lensUI(); });
+  step(418, 'Separação das lentes', Math.round(lensD * 1000) / 10 + '%', d => lensSet('D', lensD + d * .005));
+  step(484, 'Zoom das lentes', lensZ.toFixed(2) + '×', d => lensSet('Z', lensZ + d * .02));
+  B(60, 590, 300, 70, 'Grade de teste', () => { calib = !calib; lensUI(); }, { bg: calib ? '#2d6cdf' : null, fs: 26 });
+  B(380, 590, 300, 70, 'Centralizar', () => { center(); toast('Centralizado'); }, { bg: '#2d6cdf', fs: 26 });
+  B(700, 590, 300, 70, 'Preset Shinecon', () => lensPreset('shinecon'), { fs: 26 });
+  B(1020, 590, 200, 70, 'Sair', () => exitVR(), { bg: '#c4302b', fs: 26 });
 }
 function uiDraw(now){
   const s = UI.cv.width / 1280; X.setTransform(s, 0, 0, s, 0, 0); X.clearRect(0, 0, 1280, 720); UI.hits = [];
@@ -1433,8 +1538,9 @@ function glInit(){
     'else{if(length(uv-.5)>.5)discard;gl_FragColor=uC;}}');
   const post = pr(
     'attribute vec2 a;varying vec2 v;void main(){v=a+.5;gl_Position=vec4(a*2.,0.,1.);}',
-    'precision mediump float;uniform sampler2D uT;uniform float uK,uAsp;varying vec2 v;' +
-    'void main(){vec2 c=vec2(.25+.5*step(.5,v.x),.5);vec2 l=vec2((v.x-c.x)*4.,(v.y-.5)*2.);vec2 p=vec2(l.x*uAsp,l.y);float r2=dot(p,p);' +
+    'precision mediump float;uniform sampler2D uT;uniform float uK,uAsp,uD,uZ,uY;varying vec2 v;' +
+    'void main(){float e=step(.5,v.x);vec2 c=vec2(.25+.5*e,.5);vec2 o=vec2(.5+(e>.5?uD:-uD),.5+uY);' +   // o = centro da lente na tela; c = centro da imagem desse olho
+    'vec2 l=vec2((v.x-o.x)*4.,(v.y-o.y)*2.)/uZ;vec2 p=vec2(l.x*uAsp,l.y);float r2=dot(p,p);' +
     'float s=1.+uK*r2*(.25+.15*r2);vec2 q=p*s;vec2 l2=vec2(q.x/uAsp,q.y);' +
     'if(abs(l2.x)>1.||abs(l2.y)>1.){gl_FragColor=vec4(0.,0.,0.,1.);}else{gl_FragColor=texture2D(uT,c+l2*vec2(.25,.5));}}');
   const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
@@ -1444,7 +1550,7 @@ function glInit(){
   const U = (p, n) => gl.getUniformLocation(p, n);
   G = { scene, post, ui: tex(), vid: tex(), cam: tex(), fbo: null, fbt: null, fw: 0, fh: 0, lastVid: 0, lastCam: 0, camOk: false,
     u: { M: U(scene, 'uM'), V: U(scene, 'uV'), P: U(scene, 'uP'), full: U(scene, 'uFull'), T: U(scene, 'uT'), C: U(scene, 'uC'), mode: U(scene, 'uMode') },
-    p: { T: U(post, 'uT'), K: U(post, 'uK'), A: U(post, 'uAsp') } };
+    p: { T: U(post, 'uT'), K: U(post, 'uK'), A: U(post, 'uAsp'), D: U(post, 'uD'), Z: U(post, 'uZ'), Y: U(post, 'uY') }, hand: [tex(), tex()], cal: tex(), calA: 0 };
   gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
   return true;
 }
@@ -1474,14 +1580,61 @@ function uploadTextures(now){
   }
   if(pass && pcStream && pcam.readyState >= 2 && pcam.videoWidth && now - G.lastCam >= 33){ G.lastCam = now; G.camOk = up(G.cam, pcam); }
 }
+/* grade de calibração (uma por olho): borda, círculos, cruz central */
+function updateCal(W, H){
+  const ea = (W / 2) / H; if(Math.abs(G.calA - ea) < .001) return; G.calA = ea;
+  const c = mkCv(); c.height = 540; c.width = Math.round(540 * ea); const x = c.getContext('2d'), w = c.width, h = c.height;
+  x.fillStyle = '#0a1224'; x.fillRect(0, 0, w, h);
+  x.strokeStyle = 'rgba(120,160,255,.35)'; x.lineWidth = 1;
+  for(let i = 1; i < 20; i++){ x.beginPath(); x.moveTo(i * w / 20, 0); x.lineTo(i * w / 20, h); x.stroke(); x.beginPath(); x.moveTo(0, i * h / 20); x.lineTo(w, i * h / 20); x.stroke(); }
+  x.strokeStyle = '#ffd166'; x.lineWidth = 3;
+  for(const r of [.25, .5, .75, .95]){ x.beginPath(); x.arc(w / 2, h / 2, r * h / 2, 0, 7); x.stroke(); }
+  x.strokeStyle = '#3ddc97'; x.lineWidth = 4; x.beginPath(); x.moveTo(w / 2, 0); x.lineTo(w / 2, h); x.moveTo(0, h / 2); x.lineTo(w, h / 2); x.stroke();
+  x.strokeStyle = '#ff5a5a'; x.lineWidth = 8; x.strokeRect(4, 4, w - 8, h - 8);
+  x.fillStyle = '#fff'; x.font = 'bold ' + Math.round(h / 14) + 'px sans-serif'; x.textAlign = 'center'; x.fillText('cruz central = centro da lente', w / 2, h * .12);
+  x.fillText('borda vermelha inteira visível', w / 2, h * .93);
+  try{ gl.bindTexture(gl.TEXTURE_2D, G.cal); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); }catch{}
+}
+/* mãos fantasma: projeta os 21 pontos em cada olho, desenha contorno em canvas 2D e sobe como textura */
+const HC = [mkCv(), mkCv()];
+function updateHandTex(R, W, H){
+  G.handOn = !!(HW.left || HW.right) && UI.app !== 'steam' && !calib;
+  if(!G.handOn) return;
+  const ew = W >> 1, ch = 270, cw = Math.max(64, Math.round(ch * ew / H));
+  for(let e = 0; e < 2; e++){
+    const c = HC[e]; if(c.width !== cw || c.height !== ch){ c.width = cw; c.height = ch; }
+    const ctx = c.getContext('2d'); ctx.clearRect(0, 0, cw, ch);
+    const ex = (e ? 1 : -1) * .032, asp = ew / H, sets = {};
+    for(const sd of ['left', 'right']){
+      const hd = HW[sd]; if(!hd) continue;
+      let ok = true;
+      const P = hd.pts.map(p => {
+        const vx = R[0]*p[0] + R[3]*p[1] + R[6]*p[2] - ex, vy = R[1]*p[0] + R[4]*p[1] + R[7]*p[2], vz = R[2]*p[0] + R[5]*p[1] + R[8]*p[2];
+        if(vz > -.03){ ok = false; return [0, 0]; }
+        return [((vx / (asp * -vz)) * .5 + .5) * cw, (.5 - (vy / -vz) * .5) * ch];
+      });
+      if(ok) sets[sd] = { P, pinch: hd.pinch };
+    }
+    renderGhosts(ctx, cw, ch, sets);
+    try{ gl.bindTexture(gl.TEXTURE_2D, G.hand[e]); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); }catch{}
+  }
+}
 function sceneDraw(e, R, W, H){
+  if(calib){ gl.uniformMatrix4fv(G.u.V, false, IDM); gl.uniformMatrix4fv(G.u.P, false, IDM); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(G.u.T, 0); Q(0, IDM, G.cal, null, true); return; }
   const eye = (e ? 1 : -1) * .032;
   gl.uniformMatrix4fv(G.u.P, false, persp(Math.PI / 2, W / H, .05, 60));
   if(UI.app === 'steam'){   // imagem do SteamVR presa à cabeça: mesma imagem nos dois olhos, tamanho = campo de visão escolhido
     gl.uniformMatrix4fv(G.u.V, false, IDM); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(G.u.T, 0);
     if(rv.videoWidth){
       const wv = 2 * Math.tan(steamFov * Math.PI / 360), hv = wv * rv.videoHeight / rv.videoWidth;
-      Q(0, modelM(0, 0, -1, wv, hv), G.vid);
+      let r = null;   // reprojeção: a imagem recebida foi feita com a pose de steamLat ms atrás; gira o quadro para onde a cabeça estava
+      if(steamLat > 0 && qHist.length > 2){
+        const tt = performance.now() - steamLat; let k = qHist.length - 1; while(k > 0 && qHist[k].t > tt) k--;
+        const a = qHist[k], b = qHist[Math.min(k + 1, qHist.length - 1)], f = b.t > a.t ? clamp((tt - a.t) / (b.t - a.t), 0, 1) : 0;
+        const qp = slerp(a.q, b.q, f), qn = qHist[qHist.length - 1].q;
+        r = qm(qmul([-qn[0], -qn[1], -qn[2], qn[3]], qp));
+      }
+      Q(0, modelM(r ? -r[2] : 0, r ? -r[5] : 0, r ? -r[8] : -1, wv, hv, r), G.vid);
     }
     return;
   }
@@ -1501,16 +1654,12 @@ function sceneDraw(e, R, W, H){
   }
   Q(0, modelM(0, S.y, -S.dist + .004, w, h), G.ui);
   if(UI.app === 'game') for(const b of G2.b) Q(3, modelM(b.p[0], b.p[1], b.p[2], b.r * 2, b.r * 2, R), null, b.c);
-  for(const sd of ['left', 'right']){
-    const hd = HW[sd]; if(!hd) continue;
-    const col = sd === 'right' ? [1, .71, .33, 1] : [.3, .64, 1, 1];
-    hd.pts.forEach((p, i) => Q(4, modelM(p[0], p[1], p[2], [4, 8, 12, 16, 20].includes(i) ? .022 : .014, [4, 8, 12, 16, 20].includes(i) ? .022 : .014, R), null, (hd.pinch && (i === 4 || i === 8)) ? [.24, .86, .59, 1] : col));
-  }
+  if(G.handOn){ gl.uniformMatrix4fv(G.u.V, false, IDM); Q(0, IDM, G.hand[e], null, true); gl.uniformMatrix4fv(G.u.V, false, viewM(R, eye)); }
   const cur = (p, c, s) => { if(p && inside(p)) Q(4, modelM(p.x, p.y, -S.dist + .02, s * S.k, s * S.k), null, c); };
   cur(PTR.gaze, [1, 1, 1, .9], .05); cur(PTR.pad, [.85, .6, 1, 1], .07); cur(PTR.left, [.3, .64, 1, 1], .07); cur(PTR.right, [1, .71, .33, 1], .07);
 }
 function render(R){
-  const W = vrCv.width, H = vrCv.height, useLens = lens > .01;
+  const W = vrCv.width, H = vrCv.height, useLens = lens > .01 || Math.abs(lensD - .25) > .002 || Math.abs(lensZ - 1) > .01 || Math.abs(lensY) > .002;
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   if(useLens){ ensureFbo(W, H); gl.bindFramebuffer(gl.FRAMEBUFFER, G.fbo); }
   gl.useProgram(G.scene); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, G.ui);   // nunca deixa a textura do FBO ligada ao desenhar nele
@@ -1519,17 +1668,21 @@ function render(R){
   if(useLens){
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
     gl.useProgram(G.post); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, G.fbt);
-    gl.uniform1i(G.p.T, 0); gl.uniform1f(G.p.K, lens); gl.uniform1f(G.p.A, (W / 2) / H);
+    gl.uniform1i(G.p.T, 0); gl.uniform1f(G.p.K, lens); gl.uniform1f(G.p.A, (W / 2) / H); gl.uniform1f(G.p.D, lensD); gl.uniform1f(G.p.Z, lensZ); gl.uniform1f(G.p.Y, lensY);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
 }
 function vrFrame(now){
   vrRaf = requestAnimationFrame(vrFrame);
   const dt = Math.min(.1, (now - (vrFrame.t || now)) / 1000); vrFrame.t = now;
-  qHead = slerp(qHead, qnorm(qmul(yawQuat(-yawOff), qRaw)), .9);
+  pollNative();
+  const qNow = qnorm(qmul(yawQuat(-yawOff), qRaw));
+  qHead = steamMode ? qNow : slerp(qHead, qNow, .9);
+  if(steamMode){ qHist.push({ t: now, q: qNow }); while(qHist.length > 90 || (qHist.length > 2 && now - qHist[0].t > 600)) qHist.shift(); }
   const R = qm(qHead);
   updateHands(now, R); padNav(now, dt); updatePointers(R, now); updateGame(dt); uiTick(now);
-  uploadTextures(now); render(R);
+  uploadTextures(now); if(calib) updateCal(vrCv.width, vrCv.height); else updateHandTex(R, vrCv.width, vrCv.height);
+  render(R);
   fpsN++; if(now - fpsT > 1000){ lastFps = fpsN; fpsN = 0; fpsT = now; }
 }
 function sizeCanvas(){
@@ -1564,7 +1717,8 @@ function exitVR(){
   sendStatus();
 }
 Object.assign(window.__dq, { UI, G2, HW, S, uiClick, PTR, pad, padCur, pollPad, pctl, phone, setHand: v => setHandSrc(v), enterVR, exitVR });
-Object.defineProperties(window.__dq, { rctl: { get: () => rctl }, remote: { get: () => remote, set: v => { remote = v; } }, gl: { get: () => gl } });
+window.__dq.pollNative = () => pollNative();
+Object.defineProperties(window.__dq, { qRaw: { get: () => qRaw }, hands: { get: () => hands, set: v => { hands = v; } }, qHist: { get: () => qHist }, rctl: { get: () => rctl }, remote: { get: () => remote, set: v => { remote = v; } }, gl: { get: () => gl } });
 
 /* ---- PC: mostra o controle do celular ao vivo ---- */
 let lastPadRender = 0;
@@ -1617,26 +1771,66 @@ function headPacket(q, rcn, seq, tUs){
   v.setUint32(44, rcn >>> 0, true);   // pos[3] = 0 (3DoF)
   return new Uint8Array(b);
 }
+/* Ordem e relógio vêm do CELULAR (contador n e relógio pt em µs): o canal não confiável pode embaralhar/juntar pacotes;
+   pacote velho é descartado (era isso que fazia a vista "ir e voltar") e o driver interpola pelo ritmo real das amostras. */
+let hdPS = 0, hdN = -1, hdBase = 0, hdLastT = 0;
 function sendHead(d){
   if(!window.vrupNative || !d.q) return;
-  window.vrupNative.udp(headPacket(d.q, d.rcn | 0, ++headSeq, (performance.now() - headT0) * 1000), 5556);
+  const n = d.n | 0, pt = typeof d.pt === 'number' ? d.pt : performance.now() * 1000;
+  if(d.ps !== hdPS || n + 2000 < hdN){ hdPS = d.ps; hdN = -1; hdBase = pt - hdLastT - 2000; }   // celular reiniciou: relógio continua crescendo
+  if(n <= hdN) return;
+  hdN = n; hdLastT = Math.max(0, pt - hdBase);
+  window.vrupNative.udp(headPacket(d.q, d.rcn | 0, ++headSeq, hdLastT), 5556);
+}
+/* pacote de mãos do StormVR: KbtHandPacket (92 bytes, porta 5557). Corpo: x direita, y cima, z PARA TRÁS, em metros, relativo à cabeça. */
+$('#handScale').oninput = e => { handScale = +e.target.value; LS.set('handScale', handScale); $('#hsV').textContent = '×' + handScale.toFixed(1); };
+let handSeq = 0, handDev = (Math.random() * 0xFFFFFFFF) >>> 0, handSess = (Math.random() * 0xFFFFFFFF) >>> 0, handT = null, handScale = LS.get('handScale', 1);
+function handSide(h){
+  const o = { flags: 0, pos: [0, 0, 0], aim: [0, 0, -1], ratio: 1 };
+  if(!h) return o;
+  const lm = h.lm, ar = (cam && cam.videoHeight && cam.videoWidth) ? cam.videoHeight / cam.videoWidth : .5625;
+  const cx = [0, 5, 9, 13, 17].reduce((t, k) => t + lm[k].x, 0) / 5, cy = [0, 5, 9, 13, 17].reduce((t, k) => t + lm[k].y, 0) / 5;
+  const d = clamp(.12 / (dist(lm[0], lm[9]) || 1e-3), .4, 2);             // ~1 = mão a uma distância normal da webcam
+  o.pos = [((1 - cx) * 2 - 1) * .35 * handScale, (1 - 2 * cy) * .25 * handScale - .15, clamp(-(.75 - .4 * d) * handScale, -.7, -.1)];
+  let v = [-(lm[9].x - lm[0].x), -(lm[9].y - lm[0].y) * ar, lm[9].z - lm[0].z];
+  const n = Math.hypot(...v) || 1; o.aim = v.map(x => x / n);
+  o.ratio = clamp((dist(lm[4], lm[8]) / (dist(lm[0], lm[9]) || 1e-3)), 0, 2);
+  o.flags = 1 | (h.pinch ? 2 : 0);
+  return o;
+}
+function handPacket(hl, hr, seq, tUs){
+  const b = new ArrayBuffer(92), v = new DataView(b);
+  v.setUint32(0, 0x3148424B, true); v.setUint32(4, handDev, true); v.setUint32(8, handSess, true); v.setUint32(12, seq >>> 0, true);
+  v.setBigUint64(16, BigInt(Math.max(0, Math.round(tUs))), true); v.setUint16(24, 1 | 2, true); v.setUint16(26, 0, true);
+  [handSide(hl), handSide(hr)].forEach((sd, i) => {
+    const o = 28 + i * 32;
+    v.setUint8(o, sd.flags); sd.pos.forEach((f, k) => v.setFloat32(o + 4 + k * 4, f, true)); sd.aim.forEach((f, k) => v.setFloat32(o + 16 + k * 4, f, true)); v.setFloat32(o + 28, sd.ratio, true);
+  });
+  return new Uint8Array(b);
+}
+function sendHands(){
+  if(!window.vrupNative || !steamOn) return;
+  window.vrupNative.udp(handPacket(hands.left, hands.right, ++handSeq, (performance.now() - headT0) * 1000), 5557);
 }
 async function steamToggle(){
   if(!steamOn){
-    steamOn = true; headT0 = performance.now(); headSess = (Math.random() * 0xFFFFFFFF) >>> 0; headSeq = 0;
+    steamOn = true; headT0 = performance.now(); headSess = (Math.random() * 0xFFFFFFFF) >>> 0; headSeq = 0; hdN = -1; hdPS = 0; hdLastT = 0;
+    try{ window.vrupNative && window.vrupNative.openSteam && window.vrupNative.openSteam(); }catch{}   // abre o Steam/SteamVR no PC
     if(!natT) $('#bNat').click();
-    $('#bSteam').textContent = 'Desligar modo SteamVR'; setChip('#cSteam', 'ok', 'SteamVR ligado');
+    handSeq = 0; handSess = (Math.random() * 0xFFFFFFFF) >>> 0; clearInterval(handT); handT = setInterval(sendHands, 16);
+    $('#bSteam').textContent = 'Desligar modo SteamVR'; $('#mnote').hidden = false; setChip('#cSteam', 'ok', 'SteamVR ligado');
     try{ conn && conn.open && conn.send({ t: 'mode', m: 'steam' }); }catch{}
     if(shareStream && shareKind !== 'screen') shareStop();
     if(!shareStream) shareStart('screen');
   }else{
-    steamOn = false; $('#bSteam').textContent = 'Modo SteamVR'; setChip('#cSteam', '', 'SteamVR');
+    steamOn = false; clearInterval(handT); handT = null; $('#mnote').hidden = true; $('#bSteam').textContent = 'Modo SteamVR'; setChip('#cSteam', '', 'SteamVR');
     try{ conn && conn.open && conn.send({ t: 'mode', m: '' }); }catch{}
     shareStop(); if(natT) $('#bNat').click();
   }
 }
 $('#bSteam').onclick = steamToggle;
-window.__dq && Object.assign(window.__dq, { stormPacket, headPacket });
+$('#handScale').value = handScale; $('#hsV').textContent = '×' + handScale.toFixed(1);
+window.__dq && Object.assign(window.__dq, { stormPacket, headPacket, handPacket, renderGhosts, sendHead });
 /* instalar como app (PWA): só em http(s) normal, não dentro do app Windows/Android */
 if('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && location.hostname !== 'localhost' && !window.vrupNative && !window.Capacitor){
   navigator.serviceWorker.register('sw.js').catch(() => {});
