@@ -1,6 +1,6 @@
 {
   "name": "vrup-android",
-  "version": "3.5.0",
+  "version": "3.6.0",
   "private": true,
   "description": "VrUp para Android (APK) - a mesma página, embalada com Capacitor.",
   "scripts": {
