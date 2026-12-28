@@ -15,6 +15,14 @@ ipcMain.on('vrup-udp', (e, bytes, port) => {
   sock.send(Buffer.from(bytes), port, '127.0.0.1');
 });
 
+/* abre o SteamVR (Steam app 250820); só este endereço fixo é permitido */
+let steamAt = 0;
+ipcMain.on('vrup-steam', e => {
+  if(!isOurs(e) || Date.now() - steamAt < 15000) return;
+  steamAt = Date.now();
+  shell.openExternal('steam://run/250820').catch(() => {});
+});
+
 function createWindow(){
   win = new BrowserWindow({
     width: 1280, height: 800, minWidth: 900, minHeight: 600, backgroundColor: '#080d18', title: 'VrUp',
