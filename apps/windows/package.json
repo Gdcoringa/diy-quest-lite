@@ -1,7 +1,7 @@
 {
   "name": "vrup",
   "productName": "VrUp",
-  "version": "3.5.0",
+  "version": "3.6.0",
   "description": "VrUp - VR leve: receptor para Windows (webcam como mãos, cinema, StormVR UDP embutido).",
   "main": "main.js",
   "author": "VrUp",
